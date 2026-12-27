@@ -10,16 +10,15 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh}
+button,input{font-family:inherit}
 .login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .login-box{width:100%;max-width:390px;background:#141414;border:1px solid #333;border-radius:14px;padding:35px}
-.login-logo{font-size:25px;font-weight:800;letter-spacing:5px;text-align:center;margin-bottom:10px}
+.login-logo{text-align:center;font-size:25px;font-weight:800;letter-spacing:5px;margin-bottom:10px}
 .login-logo span,.logo span{color:#888}
 .login-subtitle{text-align:center;color:#777;font-size:13px;margin-bottom:30px}
 .login-box label{display:block;font-size:13px;color:#aaa;margin:17px 0 8px}
 .login-box input{width:100%;padding:13px;background:#080808;border:1px solid #444;border-radius:7px;color:white;outline:none}
-.login-box input:focus{border-color:#aaa}
 .login-box button{width:100%;margin-top:22px;padding:14px;background:#eee;color:#080808;border:0;border-radius:7px;font-weight:bold;cursor:pointer}
-.login-box button:disabled{opacity:.5;cursor:not-allowed}
 #loginMessage{color:#ff7777;font-size:12px;margin-top:15px;line-height:1.5}
 #dashboard{display:none}
 header{height:75px;background:#111;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;padding:0 30px}
@@ -28,9 +27,9 @@ header{height:75px;background:#111;border-bottom:1px solid #333;display:flex;ali
 .admin{color:#aaa;font-size:13px}
 .logout{background:#222;border:1px solid #444;color:#ddd;padding:10px 15px;border-radius:6px;cursor:pointer}
 .container{display:flex;min-height:calc(100vh - 75px)}
-.sidebar{width:230px;background:#101010;border-right:1px solid #292929;padding:30px 15px}
+.sidebar{width:230px;flex-shrink:0;background:#101010;border-right:1px solid #292929;padding:30px 15px}
 .sidebar h4{color:#666;font-size:11px;letter-spacing:2px;margin:10px 12px 20px}
-.sidebar a{display:block;padding:14px 15px;margin-bottom:7px;border-radius:7px;color:#aaa;text-decoration:none;font-size:14px}
+.sidebar a{display:block;padding:14px 15px;margin-bottom:7px;border-radius:7px;color:#aaa;text-decoration:none;font-size:14px;cursor:pointer}
 .sidebar a.active,.sidebar a:hover{background:#252525;color:white}
 main{flex:1;padding:35px;min-width:0}
 .heading{margin-bottom:30px}
@@ -45,13 +44,29 @@ main{flex:1;padding:35px;min-width:0}
 .section h2{font-size:19px;margin-bottom:15px}
 .section p{color:#888;font-size:14px;line-height:1.7}
 .status{display:inline-block;margin-top:12px;padding:8px 13px;border:1px solid #555;border-radius:20px;color:#ddd;font-size:12px}
-.refresh{margin-top:18px;background:#eee;color:#080808;border:0;padding:11px 16px;border-radius:6px;font-weight:bold;cursor:pointer}
-.refresh:disabled{opacity:.5}
+.refresh,.action-button{margin-top:18px;background:#eee;color:#080808;border:0;padding:11px 16px;border-radius:6px;font-weight:bold;cursor:pointer}
+.refresh:disabled,.action-button:disabled{opacity:.5;cursor:not-allowed}
+.search-box{width:100%;max-width:430px;background:#080808;border:1px solid #444;border-radius:7px;padding:13px;color:white;outline:none;margin:5px 0 18px}
+.table-wrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #292929;font-size:13px}
+th{color:#888;font-weight:600}
+td{color:#ddd}
+tbody tr:hover{background:#202020}
+.view-button{background:#eee;color:#080808;border:0;border-radius:5px;padding:7px 12px;font-weight:bold;cursor:pointer}
+.muted{color:#888;font-size:13px}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:20px 0}
+.detail-item{background:#0b0b0b;border:1px solid #303030;padding:15px;border-radius:8px;overflow-wrap:anywhere}
+.detail-item small{display:block;color:#888;margin-bottom:9px}
+.detail-item strong{font-size:16px}
+.back-button{background:#252525;color:white;border:1px solid #444;padding:10px 14px;border-radius:6px;cursor:pointer;margin-bottom:20px}
+.error-text{color:#ff7777!important}
+.empty{padding:25px;text-align:center;color:#888}
 footer{color:#555;text-align:center;padding:25px;font-size:12px}
 @media(max-width:650px){
 .sidebar{width:65px;padding:20px 5px}
 .sidebar h4{display:none}
-.sidebar a{font-size:0;text-align:center}
+.sidebar a{font-size:0;text-align:center;padding:14px 5px}
 .sidebar a::first-letter{font-size:17px}
 main{padding:20px 12px}
 header{padding:0 15px}
@@ -59,6 +74,7 @@ header{padding:0 15px}
 .heading h1{font-size:23px}
 .header-right{gap:8px}
 .logo{font-size:18px;letter-spacing:3px}
+.section{padding:16px}
 }
 </style>
 </head>
@@ -66,85 +82,43 @@ header{padding:0 15px}
 <body>
 
 <div class="login-screen" id="loginScreen">
-<div class="login-box">
-<div class="login-logo">VELMORA <span>ADMIN</span></div>
-<p class="login-subtitle">Secure Administrator Login</p>
-
-<form id="loginForm">
-<label>Email Address</label>
-<input type="email" id="email" placeholder="Admin email" required autocomplete="username">
-
-<label>Password</label>
-<input type="password" id="password" placeholder="Admin password" required autocomplete="current-password">
-
-<button type="submit" id="loginButton">LOGIN TO DASHBOARD</button>
-<p id="loginMessage"></p>
-</form>
-</div>
+  <div class="login-box">
+    <div class="login-logo">VELMORA <span>ADMIN</span></div>
+    <p class="login-subtitle">Secure Administrator Login</p>
+    <form id="loginForm">
+      <label>Email Address</label>
+      <input type="email" id="email" placeholder="Admin email" required>
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Admin password" required>
+      <button type="submit" id="loginButton">LOGIN TO DASHBOARD</button>
+      <p id="loginMessage"></p>
+    </form>
+  </div>
 </div>
 
 <div id="dashboard">
 <header>
-<div class="logo">VELMORA <span>ADMIN</span></div>
-<div class="header-right">
-<div class="admin">ADMINISTRATOR PANEL</div>
-<button class="logout" id="logoutButton">Logout</button>
-</div>
+  <div class="logo">VELMORA <span>ADMIN</span></div>
+  <div class="header-right">
+    <div class="admin">ADMINISTRATOR PANEL</div>
+    <button class="logout" id="logoutButton">Logout</button>
+  </div>
 </header>
 
 <div class="container">
 <aside class="sidebar">
-<h4>MAIN MENU</h4>
-<a class="active" href="#">▣ Dashboard</a>
-<a href="#">♙ Users</a>
-<a href="#">◈ Balance</a>
-<a href="#">▤ Tasks</a>
-<a href="#">♧ Referrals</a>
-<a href="#">◷ Rewards</a>
-<h4>SETTINGS</h4>
-<a href="#">⚙ Settings</a>
+  <h4>MAIN MENU</h4>
+  <a class="active" data-page="dashboard">▣ Dashboard</a>
+  <a data-page="users">♙ Users</a>
+  <a data-page="coming">◈ Balance</a>
+  <a data-page="coming">▤ Tasks</a>
+  <a data-page="coming">♧ Referrals</a>
+  <a data-page="coming">◷ Rewards</a>
+  <h4>SETTINGS</h4>
+  <a data-page="coming">⚙ Settings</a>
 </aside>
 
-<main>
-<div class="heading">
-<h1>Dashboard Overview</h1>
-<p>Welcome back to VELMORA administration.</p>
-</div>
-
-<div class="cards">
-<div class="card">
-<small>TOTAL USERS</small>
-<h2 id="totalUsers">--</h2>
-<p>Registered accounts</p>
-</div>
-
-<div class="card">
-<small>TOTAL V SUPPLY</small>
-<h2 id="totalSupply">--</h2>
-<p>Combined user balance</p>
-</div>
-
-<div class="card">
-<small>TOTAL REWARDS</small>
-<h2 id="totalRewards">--</h2>
-<p>Rewards distributed</p>
-</div>
-
-<div class="card">
-<small>SYSTEM STATUS</small>
-<h2 id="systemStatus">--</h2>
-<p id="systemDescription">Checking database...</p>
-</div>
-</div>
-
-<div class="section">
-<h2>System Overview</h2>
-<p id="overviewText">Connecting to VELMORA database...</p>
-<div class="status" id="connectionBadge">CHECKING CONNECTION</div>
-<br>
-<button class="refresh" id="refreshButton">REFRESH DATA</button>
-</div>
-</main>
+<main id="mainContent"></main>
 </div>
 
 <footer>VELMORA ADMINISTRATION © 2026</footer>
@@ -155,158 +129,405 @@ const SUPABASE_URL = "https://xbisgjjybwrmeommzpre.supabase.co";
 const SUPABASE_KEY = "sb_publishable_iStKwJJ25QnVjJHFvwpieg_jchjL7OR";
 
 const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
+  SUPABASE_URL,
+  SUPABASE_KEY
 );
 
-const loginScreen = document.getElementById("loginScreen");
-const dashboard = document.getElementById("dashboard");
-const loginMessage = document.getElementById("loginMessage");
-const loginButton = document.getElementById("loginButton");
-const refreshButton = document.getElementById("refreshButton");
+const $ = id => document.getElementById(id);
+const mainContent = $("mainContent");
+
+let allUsers = [];
+let selectedUserId = null;
+
+function formatNumber(value){
+  return Number(value || 0).toLocaleString("en-US", {
+    maximumFractionDigits: 4
+  });
+}
+
+function safe(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+function formatDate(value){
+  if(!value) return "—";
+  const date = new Date(value);
+  return isNaN(date) ? "—" : date.toLocaleString();
+}
 
 function showDashboard(){
-    loginScreen.style.display = "none";
-    dashboard.style.display = "block";
+  $("loginScreen").style.display = "none";
+  $("dashboard").style.display = "block";
 }
 
 function showLogin(){
-    dashboard.style.display = "none";
-    loginScreen.style.display = "flex";
-}
-
-function formatNumber(value){
-    return Number(value || 0).toLocaleString("en-US", {
-        maximumFractionDigits: 4
-    });
+  $("dashboard").style.display = "none";
+  $("loginScreen").style.display = "flex";
 }
 
 async function verifyAdmin(){
-    const {data,error} = await supabaseClient.auth.getUser();
+  const {data,error} = await supabaseClient.auth.getUser();
 
-    if(error || !data.user){
-        await supabaseClient.auth.signOut();
-        showLogin();
-        return false;
-    }
+  if(error || !data.user){
+    await supabaseClient.auth.signOut();
+    showLogin();
+    return false;
+  }
 
-    if(data.user.app_metadata?.role !== "admin"){
-        await supabaseClient.auth.signOut();
-        showLogin();
-        loginMessage.textContent =
-            "Access denied. Administrator account required.";
-        return false;
-    }
+  if(data.user.app_metadata?.role !== "admin"){
+    await supabaseClient.auth.signOut();
+    showLogin();
+    $("loginMessage").textContent = "Access denied. Administrator account required.";
+    return false;
+  }
 
-    showDashboard();
-    return true;
+  showDashboard();
+  return true;
+}
+
+function setActivePage(page){
+  document.querySelectorAll(".sidebar a").forEach(link => {
+    link.classList.toggle("active", link.dataset.page === page);
+  });
 }
 
 async function loadDashboardStats(){
-    refreshButton.disabled = true;
-    refreshButton.textContent = "LOADING...";
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Dashboard Overview</h1>
+      <p>Welcome back to VELMORA administration.</p>
+    </div>
+    <p class="muted">Loading dashboard statistics...</p>
+  `;
 
-    document.getElementById("systemStatus").textContent = "...";
-    document.getElementById("systemDescription").textContent = "Connecting...";
-    document.getElementById("connectionBadge").textContent = "CHECKING";
-    document.getElementById("overviewText").textContent =
-        "Requesting live statistics from Supabase...";
+  const {data,error} = await supabaseClient.rpc("get_admin_dashboard_stats");
 
-    const {data,error} = await supabaseClient.rpc(
-        "get_admin_dashboard_stats"
-    );
+  if(error){
+    mainContent.innerHTML = `
+      <div class="heading"><h1>Dashboard Overview</h1></div>
+      <div class="section"><p class="error-text">Database error: ${safe(error.message)}</p></div>
+    `;
+    return;
+  }
 
-    refreshButton.disabled = false;
-    refreshButton.textContent = "REFRESH DATA";
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Dashboard Overview</h1>
+      <p>Welcome back to VELMORA administration.</p>
+    </div>
 
-    if(error){
-        document.getElementById("systemStatus").textContent = "ERROR";
-        document.getElementById("systemDescription").textContent = "Connection failed";
-        document.getElementById("connectionBadge").textContent = "DATABASE ERROR";
-        document.getElementById("overviewText").textContent =
-            "Database request failed: " + error.message;
+    <div class="cards">
+      <div class="card">
+        <small>TOTAL USERS</small>
+        <h2>${formatNumber(data.total_users)}</h2>
+        <p>Registered accounts</p>
+      </div>
+      <div class="card">
+        <small>TOTAL V SUPPLY</small>
+        <h2>${formatNumber(data.total_supply)} V</h2>
+        <p>Combined user balance</p>
+      </div>
+      <div class="card">
+        <small>TOTAL REWARDS</small>
+        <h2>${formatNumber(data.total_rewards)} V</h2>
+        <p>Rewards distributed</p>
+      </div>
+      <div class="card">
+        <small>SYSTEM STATUS</small>
+        <h2>ONLINE</h2>
+        <p>Connected to Supabase</p>
+      </div>
+    </div>
 
-        document.getElementById("totalUsers").textContent = "--";
-        document.getElementById("totalSupply").textContent = "--";
-        document.getElementById("totalRewards").textContent = "--";
+    <div class="section">
+      <h2>System Overview</h2>
+      <p>Live database statistics loaded successfully.</p>
+      <div class="status">DATABASE CONNECTED</div><br>
+      <button class="refresh" id="refreshStats">REFRESH DATA</button>
+    </div>
+  `;
 
-        return;
-    }
-
-    document.getElementById("totalUsers").textContent =
-        formatNumber(data.total_users);
-
-    document.getElementById("totalSupply").textContent =
-        formatNumber(data.total_supply) + " V";
-
-    document.getElementById("totalRewards").textContent =
-        formatNumber(data.total_rewards) + " V";
-
-    document.getElementById("systemStatus").textContent = "ONLINE";
-    document.getElementById("systemDescription").textContent = "Connected to Supabase";
-    document.getElementById("connectionBadge").textContent = "DATABASE CONNECTED";
-    document.getElementById("overviewText").textContent =
-        "Live database statistics loaded successfully.";
+  $("refreshStats").addEventListener("click",loadDashboardStats);
 }
+
+async function loadUsers(){
+  setActivePage("users");
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>User Management</h1>
+      <p>View and search registered VELMORA users.</p>
+    </div>
+    <p class="muted">Loading users...</p>
+  `;
+
+  const {data,error} = await supabaseClient
+    .from("profiles")
+    .select("telegram_user_id,username,first_name,balance,created_at,referral_code")
+    .order("created_at",{ascending:false})
+    .limit(500);
+
+  if(error){
+    mainContent.innerHTML = `
+      <div class="heading"><h1>User Management</h1></div>
+      <div class="section"><p class="error-text">Could not load users: ${safe(error.message)}</p></div>
+    `;
+    return;
+  }
+
+  allUsers = data || [];
+  renderUsers(allUsers);
+}
+
+function renderUsers(users){
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>User Management</h1>
+      <p>Registered VELMORA accounts.</p>
+    </div>
+
+    <div class="section">
+      <h2>All Users (${users.length})</h2>
+      <input class="search-box" id="userSearch"
+        placeholder="Search username or Telegram ID...">
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TELEGRAM ID</th>
+              <th>USERNAME</th>
+              <th>NAME</th>
+              <th>BALANCE</th>
+              <th>JOINED</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:15px">Showing up to 500 users.</p>
+    </div>
+  `;
+
+  const tbody = $("usersTableBody");
+
+  if(!users.length){
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">No users found.</td></tr>`;
+  }else{
+    tbody.innerHTML = users.map(user => `
+      <tr>
+        <td>${safe(user.telegram_user_id)}</td>
+        <td>${safe(user.username ? "@"+user.username : "—")}</td>
+        <td>${safe(user.first_name || "—")}</td>
+        <td>${formatNumber(user.balance)} V</td>
+        <td>${safe(user.created_at ? new Date(user.created_at).toLocaleDateString() : "—")}</td>
+        <td><button class="view-button" data-user-id="${safe(user.telegram_user_id)}">VIEW</button></td>
+      </tr>
+    `).join("");
+  }
+
+  $("userSearch").addEventListener("input",function(){
+    const query = this.value.trim().toLowerCase();
+    const filtered = allUsers.filter(user =>
+      String(user.telegram_user_id).includes(query) ||
+      String(user.username || "").toLowerCase().includes(query) ||
+      String(user.first_name || "").toLowerCase().includes(query)
+    );
+    renderUsers(filtered);
+    $("userSearch").value = query;
+    $("userSearch").focus();
+    $("userSearch").setSelectionRange(query.length,query.length);
+  });
+
+  tbody.querySelectorAll(".view-button").forEach(button => {
+    button.addEventListener("click",() => {
+      showUserDetails(button.dataset.userId);
+    });
+  });
+}
+
+async function showUserDetails(userId){
+  selectedUserId = String(userId);
+  const user = allUsers.find(item =>
+    String(item.telegram_user_id) === selectedUserId
+  );
+
+  if(!user) return;
+
+  setActivePage("users");
+
+  mainContent.innerHTML = `
+    <button class="back-button" id="backToUsers">← BACK TO USERS</button>
+    <div class="heading">
+      <h1>User Details</h1>
+      <p>Telegram ID: ${safe(user.telegram_user_id)}</p>
+    </div>
+    <div class="section">
+      <h2>Profile Information</h2>
+      <div class="detail-grid">
+        <div class="detail-item"><small>USERNAME</small><strong>${safe(user.username ? "@"+user.username : "—")}</strong></div>
+        <div class="detail-item"><small>FIRST NAME</small><strong>${safe(user.first_name || "—")}</strong></div>
+        <div class="detail-item"><small>TELEGRAM ID</small><strong>${safe(user.telegram_user_id)}</strong></div>
+        <div class="detail-item"><small>BALANCE</small><strong>${formatNumber(user.balance)} V</strong></div>
+        <div class="detail-item"><small>REFERRAL CODE</small><strong>${safe(user.referral_code || "—")}</strong></div>
+        <div class="detail-item"><small>JOINED</small><strong>${safe(formatDate(user.created_at))}</strong></div>
+      </div>
+    </div>
+    <div class="section">
+      <h2>Referral History</h2>
+      <p id="referralContent">Loading referral history...</p>
+    </div>
+    <div class="section">
+      <h2>Reward History</h2>
+      <div id="rewardContent" class="muted">Loading reward history...</div>
+    </div>
+  `;
+
+  $("backToUsers").addEventListener("click",loadUsers);
+
+  const [referralResult,rewardResult] = await Promise.all([
+    supabaseClient
+      .from("referrals")
+      .select("referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
+      .or(`referrer_telegram_user_id.eq.${selectedUserId},referred_telegram_user_id.eq.${selectedUserId}`)
+      .order("created_at",{ascending:false})
+      .limit(100),
+
+    supabaseClient
+      .from("reward_ledger")
+      .select("reward_type,amount,reference_key,description,created_at")
+      .eq("telegram_user_id",selectedUserId)
+      .order("created_at",{ascending:false})
+      .limit(100)
+  ]);
+
+  if(selectedUserId !== String(userId)) return;
+
+  if(referralResult.error){
+    $("referralContent").innerHTML =
+      `<span class="error-text">Referral error: ${safe(referralResult.error.message)}</span>`;
+  }else{
+    const referrals = referralResult.data || [];
+
+    $("referralContent").innerHTML = referrals.length
+      ? `<div class="table-wrap"><table>
+          <thead><tr><th>TYPE</th><th>TELEGRAM ID</th><th>STATUS</th><th>DATE</th></tr></thead>
+          <tbody>${referrals.map(ref => {
+            const isReferrer = String(ref.referrer_telegram_user_id) === selectedUserId;
+            return `<tr>
+              <td>${isReferrer ? "Referred user" : "Referred by"}</td>
+              <td>${safe(isReferrer ? ref.referred_telegram_user_id : ref.referrer_telegram_user_id)}</td>
+              <td>${safe(ref.status || "—")}</td>
+              <td>${safe(formatDate(ref.created_at))}</td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table></div>`
+      : "No referral records found.";
+  }
+
+  if(rewardResult.error){
+    $("rewardContent").innerHTML =
+      `<span class="error-text">Reward error: ${safe(rewardResult.error.message)}</span>`;
+  }else{
+    const rewards = rewardResult.data || [];
+
+    $("rewardContent").innerHTML = rewards.length
+      ? `<div class="table-wrap"><table>
+          <thead><tr><th>TYPE</th><th>AMOUNT</th><th>DESCRIPTION</th><th>DATE</th></tr></thead>
+          <tbody>${rewards.map(reward => `
+            <tr>
+              <td>${safe(reward.reward_type)}</td>
+              <td>${formatNumber(reward.amount)} V</td>
+              <td>${safe(reward.description || reward.reference_key || "—")}</td>
+              <td>${safe(formatDate(reward.created_at))}</td>
+            </tr>
+          `).join("")}</tbody>
+        </table></div>`
+      : "No reward records found.";
+  }
+}
+
+function showComingSoon(){
+  mainContent.innerHTML = `
+    <div class="heading"><h1>Coming Soon</h1>
+    <p>This section will be available in a future update.</p></div>
+  `;
+}
+
+document.querySelectorAll(".sidebar a").forEach(link => {
+  link.addEventListener("click",event => {
+    event.preventDefault();
+    const page = link.dataset.page;
+
+    if(page === "dashboard"){
+      setActivePage("dashboard");
+      loadDashboardStats();
+    }else if(page === "users"){
+      loadUsers();
+    }else{
+      setActivePage(page);
+      showComingSoon();
+    }
+  });
+});
+
+$("loginForm").addEventListener("submit",async function(event){
+  event.preventDefault();
+
+  $("loginButton").disabled = true;
+  $("loginButton").textContent = "PLEASE WAIT...";
+  $("loginMessage").textContent = "";
+
+  const {error} = await supabaseClient.auth.signInWithPassword({
+    email:$("email").value.trim(),
+    password:$("password").value
+  });
+
+  if(error){
+    $("loginMessage").textContent = error.message;
+  }else{
+    const isAdmin = await verifyAdmin();
+    if(isAdmin){
+      setActivePage("dashboard");
+      await loadDashboardStats();
+    }
+  }
+
+  $("loginButton").disabled = false;
+  $("loginButton").textContent = "LOGIN TO DASHBOARD";
+});
+
+$("logoutButton").addEventListener("click",async function(){
+  await supabaseClient.auth.signOut();
+  showLogin();
+  $("password").value = "";
+  $("loginMessage").textContent = "";
+});
 
 async function checkSession(){
-    const {data,error} = await supabaseClient.auth.getSession();
+  const {data,error} = await supabaseClient.auth.getSession();
 
-    if(error || !data.session){
-        showLogin();
-        return;
-    }
-
-    const isAdmin = await verifyAdmin();
-
-    if(isAdmin){
-        await loadDashboardStats();
-    }
-}
-
-document.getElementById("loginForm").addEventListener("submit", async function(e){
-    e.preventDefault();
-
-    loginButton.disabled = true;
-    loginButton.textContent = "PLEASE WAIT...";
-    loginMessage.textContent = "";
-
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
-
-    const {error} = await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-    });
-
-    if(error){
-        loginMessage.textContent = error.message;
-        loginButton.disabled = false;
-        loginButton.textContent = "LOGIN TO DASHBOARD";
-        return;
-    }
-
-    const isAdmin = await verifyAdmin();
-
-    if(isAdmin){
-        await loadDashboardStats();
-    }
-
-    loginButton.disabled = false;
-    loginButton.textContent = "LOGIN TO DASHBOARD";
-});
-
-document.getElementById("logoutButton").addEventListener("click", async function(){
-    await supabaseClient.auth.signOut();
+  if(error || !data.session){
     showLogin();
-    document.getElementById("password").value = "";
-    loginMessage.textContent = "";
-});
+    return;
+  }
 
-refreshButton.addEventListener("click", loadDashboardStats);
+  const isAdmin = await verifyAdmin();
+
+  if(isAdmin){
+    setActivePage("dashboard");
+    await loadDashboardStats();
+  }
+}
 
 checkSession();
 </script>
-
 </body>
 </html>
