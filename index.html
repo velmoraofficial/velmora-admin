@@ -6,17 +6,94 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VELMORA | Admin Dashboard</title>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-}
+*{margin:0;padding:0;box-sizing:border-box}
 
 body{
 background:#080808;
 color:#fff;
 font-family:Arial,sans-serif;
+min-height:100vh;
+}
+
+.login-screen{
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+padding:20px;
+}
+
+.login-box{
+width:100%;
+max-width:390px;
+background:#141414;
+border:1px solid #333;
+border-radius:14px;
+padding:35px;
+}
+
+.login-logo{
+font-size:25px;
+font-weight:800;
+letter-spacing:5px;
+text-align:center;
+margin-bottom:10px;
+}
+
+.login-logo span{color:#888}
+
+.login-subtitle{
+text-align:center;
+color:#777;
+font-size:13px;
+margin-bottom:30px;
+}
+
+.login-box label{
+display:block;
+font-size:13px;
+color:#aaa;
+margin:17px 0 8px;
+}
+
+.login-box input{
+width:100%;
+padding:13px;
+background:#080808;
+border:1px solid #444;
+border-radius:7px;
+color:white;
+outline:none;
+}
+
+.login-box input:focus{border-color:#aaa}
+
+.login-box button{
+width:100%;
+margin-top:22px;
+padding:14px;
+background:#eee;
+color:#080808;
+border:0;
+border-radius:7px;
+font-weight:bold;
+cursor:pointer;
+}
+
+.login-box button:disabled{opacity:.5;cursor:not-allowed}
+
+#loginMessage{
+color:#ff7777;
+font-size:12px;
+margin-top:15px;
+line-height:1.5;
+}
+
+#dashboard{
+display:none;
 }
 
 header{
@@ -35,13 +112,26 @@ font-weight:800;
 letter-spacing:5px;
 }
 
-.logo span{
-color:#888;
+.logo span{color:#888}
+
+.header-right{
+display:flex;
+align-items:center;
+gap:20px;
 }
 
 .admin{
 color:#aaa;
 font-size:13px;
+}
+
+.logout{
+background:#222;
+border:1px solid #444;
+color:#ddd;
+padding:10px 15px;
+border-radius:6px;
+cursor:pointer;
 }
 
 .container{
@@ -85,19 +175,9 @@ padding:35px;
 min-width:0;
 }
 
-.heading{
-margin-bottom:30px;
-}
-
-.heading h1{
-font-size:29px;
-margin-bottom:10px;
-}
-
-.heading p{
-color:#777;
-font-size:14px;
-}
+.heading{margin-bottom:30px}
+.heading h1{font-size:29px;margin-bottom:10px}
+.heading p{color:#777;font-size:14px}
 
 .cards{
 display:grid;
@@ -112,22 +192,9 @@ border-radius:12px;
 padding:25px;
 }
 
-.card small{
-color:#888;
-font-size:13px;
-}
-
-.card h2{
-font-size:30px;
-margin-top:17px;
-font-weight:600;
-}
-
-.card p{
-color:#777;
-font-size:12px;
-margin-top:8px;
-}
+.card small{color:#888;font-size:13px}
+.card h2{font-size:30px;margin-top:17px;font-weight:600}
+.card p{color:#777;font-size:12px;margin-top:8px}
 
 .section{
 margin-top:30px;
@@ -137,16 +204,8 @@ border-radius:12px;
 padding:25px;
 }
 
-.section h2{
-font-size:19px;
-margin-bottom:15px;
-}
-
-.section p{
-color:#888;
-font-size:14px;
-line-height:1.7;
-}
+.section h2{font-size:19px;margin-bottom:15px}
+.section p{color:#888;font-size:14px;line-height:1.7}
 
 .status{
 display:inline-block;
@@ -174,15 +233,59 @@ main{padding:20px 12px}
 header{padding:0 15px}
 .admin{display:none}
 .heading h1{font-size:23px}
+.header-right{gap:8px}
+.logo{font-size:18px;letter-spacing:3px}
 }
 </style>
 </head>
 
 <body>
 
+<!-- ADMIN LOGIN -->
+<div class="login-screen" id="loginScreen">
+<div class="login-box">
+
+<div class="login-logo">VELMORA <span>ADMIN</span></div>
+<p class="login-subtitle">Secure Administrator Login</p>
+
+<form id="loginForm">
+
+<label>Email Address</label>
+<input
+type="email"
+id="email"
+placeholder="Admin email"
+required
+autocomplete="username"
+>
+
+<label>Password</label>
+<input
+type="password"
+id="password"
+placeholder="Admin password"
+required
+autocomplete="current-password"
+>
+
+<button type="submit" id="loginButton">LOGIN TO DASHBOARD</button>
+
+<p id="loginMessage"></p>
+
+</form>
+</div>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="dashboard">
+
 <header>
 <div class="logo">VELMORA <span>ADMIN</span></div>
+
+<div class="header-right">
 <div class="admin">ADMINISTRATOR PANEL</div>
+<button class="logout" id="logoutButton">Logout</button>
+</div>
 </header>
 
 <div class="container">
@@ -229,7 +332,7 @@ header{padding:0 15px}
 <div class="card">
 <small>SYSTEM STATUS</small>
 <h2>--</h2>
-<p>Backend connection pending</p>
+<p>Database connection pending</p>
 </div>
 
 </div>
@@ -237,19 +340,127 @@ header{padding:0 15px}
 <div class="section">
 <h2>System Overview</h2>
 <p>
-Your VELMORA Admin Dashboard interface is ready.
-Database connection, administrator authentication
-and management features will be integrated next.
+Your VELMORA Admin Dashboard is protected by
+Supabase administrator authentication.
+Database management features will be integrated next.
 </p>
-<div class="status">DESIGN PREVIEW</div>
+<div class="status">ADMIN AUTHENTICATION ENABLED</div>
 </div>
 
 </main>
 </div>
 
-<footer>
-VELMORA ADMINISTRATION © 2026
-</footer>
+<footer>VELMORA ADMINISTRATION © 2026</footer>
+
+</div>
+
+<script>
+const SUPABASE_URL = "https://xbisgjjybwrmeommzpre.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_iStKwJJ25QnVjJHFvwpieg_jchjL7OR";
+
+const supabaseClient = supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const loginScreen = document.getElementById("loginScreen");
+const dashboard = document.getElementById("dashboard");
+const loginMessage = document.getElementById("loginMessage");
+const loginButton = document.getElementById("loginButton");
+
+function showDashboard(){
+    loginScreen.style.display = "none";
+    dashboard.style.display = "block";
+}
+
+function showLogin(){
+    dashboard.style.display = "none";
+    loginScreen.style.display = "flex";
+}
+
+async function verifyAdmin(){
+    const { data, error } = await supabaseClient.auth.getUser();
+
+    if(error || !data.user){
+        await supabaseClient.auth.signOut();
+        showLogin();
+        return false;
+    }
+
+    if(data.user.app_metadata?.role !== "admin"){
+        await supabaseClient.auth.signOut();
+        showLogin();
+        loginMessage.textContent =
+            "Access denied. Administrator account required.";
+        return false;
+    }
+
+    showDashboard();
+    return true;
+}
+
+// Check existing login
+async function checkSession(){
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if(error || !data.session){
+        showLogin();
+        return;
+    }
+
+    await verifyAdmin();
+}
+
+// Login
+document.getElementById("loginForm").addEventListener("submit", async function(e){
+
+    e.preventDefault();
+
+    loginButton.disabled = true;
+    loginButton.textContent = "PLEASE WAIT...";
+    loginMessage.textContent = "";
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    const { error } = await supabaseClient.auth.signInWithPassword({
+        email: email,
+        password: password
+    });
+
+    if(error){
+        loginMessage.textContent = error.message;
+        loginButton.disabled = false;
+        loginButton.textContent = "LOGIN TO DASHBOARD";
+        return;
+    }
+
+    const isAdmin = await verifyAdmin();
+
+    if(!isAdmin){
+        loginButton.disabled = false;
+        loginButton.textContent = "LOGIN TO DASHBOARD";
+        return;
+    }
+
+    loginButton.disabled = false;
+    loginButton.textContent = "LOGIN TO DASHBOARD";
+});
+
+// Logout
+document.getElementById("logoutButton").addEventListener("click", async function(){
+
+    await supabaseClient.auth.signOut();
+    showLogin();
+
+    document.getElementById("password").value = "";
+    loginMessage.textContent = "";
+});
+
+// Start
+checkSession();
+</script>
 
 </body>
 </html>
