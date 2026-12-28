@@ -111,7 +111,7 @@ header{padding:0 15px}
   <a class="active" data-page="dashboard">▣ Dashboard</a>
   <a data-page="users">♙ Users</a>
   <a data-page="coming">◈ Balance</a>
-  <a data-page="coming">▤ Tasks</a>
+  <a data-page="tasks">▤ Tasks</a>
   <a data-page="referrals">♧ Referrals</a>
   <a data-page="rewards">◷ Rewards</a>
   <h4>SETTINGS</h4>
@@ -139,6 +139,8 @@ const mainContent = $("mainContent");
 let allUsers = [];
 let allReferrals = [];
 let allRewards = [];
+let allTasks = [];
+let allUserTasks = [];
 let selectedUserId = null;
 
 function formatNumber(value){
@@ -199,6 +201,8 @@ function setActivePage(page){
   });
 }
 
+/* DASHBOARD */
+
 async function loadDashboardStats(){
   mainContent.innerHTML = `
     <div class="heading">
@@ -257,6 +261,8 @@ async function loadDashboardStats(){
 
   $("refreshStats").addEventListener("click",loadDashboardStats);
 }
+
+/* USERS */
 
 async function loadUsers(){
   setActivePage("users");
@@ -456,6 +462,8 @@ async function showUserDetails(userId){
   }
 }
 
+/* REFERRALS */
+
 async function loadReferrals(){
   setActivePage("referrals");
 
@@ -552,7 +560,7 @@ function renderReferrals(referrals){
         <td>${safe(ref.referred_telegram_user_id)}</td>
         <td>${safe(ref.referral_code || "—")}</td>
         <td>${safe(ref.status || "—")}</td>
-        <td>${safe(ref.created_at ? new Date(ref.created_at).toLocaleString() : "—")}</td>
+        <td>${safe(formatDate(ref.created_at))}</td>
         <td>${safe(ref.qualified_at ? new Date(ref.qualified_at).toLocaleString() : "Not qualified")}</td>
       </tr>
     `).join("");
@@ -692,12 +700,238 @@ function renderRewards(rewards){
   });
 }
 
+/* TASKS MANAGEMENT */
+
+async function loadTasks(){
+  setActivePage("tasks");
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Tasks Management</h1>
+      <p>View available tasks and user task completion records.</p>
+    </div>
+    <p class="muted">Loading tasks and user records...</p>
+  `;
+
+  const [tasksResult,userTasksResult] = await Promise.all([
+    supabaseClient
+      .from("tasks")
+      .select("id,task_code,title,description,task_type,target_url,reward_amount,is_active,display_order,created_at")
+      .order("display_order",{ascending:true})
+      .limit(500),
+
+    supabaseClient
+      .from("user_tasks")
+      .select("id,telegram_user_id,task_id,status,reward_amount,completed_at,created_at")
+      .order("created_at",{ascending:false})
+      .limit(1000)
+  ]);
+
+  if(tasksResult.error || userTasksResult.error){
+    const errorMessage = tasksResult.error
+      ? "Tasks: " + tasksResult.error.message
+      : "User task records: " + userTasksResult.error.message;
+
+    mainContent.innerHTML = `
+      <div class="heading"><h1>Tasks Management</h1></div>
+      <div class="section">
+        <p class="error-text">Could not load data: ${safe(errorMessage)}</p>
+      </div>
+    `;
+    return;
+  }
+
+  allTasks = tasksResult.data || [];
+  allUserTasks = userTasksResult.data || [];
+
+  renderTasks();
+}
+
+function renderTasks(){
+  const activeTasks = allTasks.filter(task => task.is_active === true).length;
+  const inactiveTasks = allTasks.length - activeTasks;
+  const completedRecords = allUserTasks.filter(record =>
+    String(record.status || "").toLowerCase() === "completed"
+  ).length;
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Tasks Management</h1>
+      <p>View available tasks and user task completion records.</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <small>TOTAL TASKS</small>
+        <h2>${formatNumber(allTasks.length)}</h2>
+        <p>Tasks currently loaded</p>
+      </div>
+      <div class="card">
+        <small>ACTIVE TASKS</small>
+        <h2>${formatNumber(activeTasks)}</h2>
+        <p>Currently enabled tasks</p>
+      </div>
+      <div class="card">
+        <small>INACTIVE TASKS</small>
+        <h2>${formatNumber(inactiveTasks)}</h2>
+        <p>Currently disabled tasks</p>
+      </div>
+      <div class="card">
+        <small>COMPLETED RECORDS</small>
+        <h2>${formatNumber(completedRecords)}</h2>
+        <p>Records marked completed</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>All Available Tasks</h2>
+      <input class="search-box" id="taskSearch"
+        placeholder="Search task name, code or type...">
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TASK ID</th>
+              <th>TASK TITLE</th>
+              <th>TASK CODE</th>
+              <th>TYPE</th>
+              <th>REWARD</th>
+              <th>STATUS</th>
+              <th>TARGET URL</th>
+            </tr>
+          </thead>
+          <tbody id="tasksTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:15px">
+        Showing up to 500 tasks.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2>User Task Completion Records</h2>
+      <input class="search-box" id="userTaskSearch"
+        placeholder="Search Telegram ID, task ID or status...">
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>RECORD ID</th>
+              <th>TELEGRAM ID</th>
+              <th>TASK</th>
+              <th>STATUS</th>
+              <th>REWARD</th>
+              <th>CREATED</th>
+              <th>COMPLETED</th>
+            </tr>
+          </thead>
+          <tbody id="userTasksTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:15px">
+        Showing up to 1,000 latest user task records.
+      </p>
+    </div>
+  `;
+
+  renderTasksTable(allTasks);
+  renderUserTasksTable(allUserTasks);
+
+  $("taskSearch").addEventListener("input",function(){
+    const query = this.value.trim().toLowerCase();
+
+    const filtered = allTasks.filter(task =>
+      String(task.title || "").toLowerCase().includes(query) ||
+      String(task.task_code || "").toLowerCase().includes(query) ||
+      String(task.task_type || "").toLowerCase().includes(query) ||
+      String(task.id || "").toLowerCase().includes(query)
+    );
+
+    renderTasksTable(filtered);
+  });
+
+  $("userTaskSearch").addEventListener("input",function(){
+    const query = this.value.trim().toLowerCase();
+
+    const filtered = allUserTasks.filter(record =>
+      String(record.telegram_user_id || "").toLowerCase().includes(query) ||
+      String(record.task_id || "").toLowerCase().includes(query) ||
+      String(record.status || "").toLowerCase().includes(query) ||
+      String(record.id || "").toLowerCase().includes(query)
+    );
+
+    renderUserTasksTable(filtered);
+  });
+}
+
+function renderTasksTable(tasks){
+  const tbody = $("tasksTableBody");
+  if(!tbody) return;
+
+  if(!tasks.length){
+    tbody.innerHTML = `
+      <tr><td colspan="7" class="empty">No tasks found.</td></tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = tasks.map(task => `
+    <tr>
+      <td>${safe(task.id)}</td>
+      <td>${safe(task.title || "—")}</td>
+      <td>${safe(task.task_code || "—")}</td>
+      <td>${safe(task.task_type || "—")}</td>
+      <td>${formatNumber(task.reward_amount)} V</td>
+      <td>${task.is_active ? "Active" : "Inactive"}</td>
+      <td>${safe(task.target_url || "—")}</td>
+    </tr>
+  `).join("");
+}
+
+function renderUserTasksTable(records){
+  const tbody = $("userTasksTableBody");
+  if(!tbody) return;
+
+  if(!records.length){
+    tbody.innerHTML = `
+      <tr><td colspan="7" class="empty">No user task records found.</td></tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = records.map(record => {
+    const task = allTasks.find(item =>
+      String(item.id) === String(record.task_id)
+    );
+
+    return `
+      <tr>
+        <td>${safe(record.id)}</td>
+        <td>${safe(record.telegram_user_id)}</td>
+        <td>${safe(task ? task.title : "Task ID: " + record.task_id)}</td>
+        <td>${safe(record.status || "—")}</td>
+        <td>${formatNumber(record.reward_amount)} V</td>
+        <td>${safe(formatDate(record.created_at))}</td>
+        <td>${safe(formatDate(record.completed_at))}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+/* COMING SOON */
+
 function showComingSoon(){
   mainContent.innerHTML = `
-    <div class="heading"><h1>Coming Soon</h1>
-    <p>This section will be available in a future update.</p></div>
+    <div class="heading">
+      <h1>Coming Soon</h1>
+      <p>This section will be available in a future update.</p>
+    </div>
   `;
 }
+
+/* NAVIGATION */
 
 document.querySelectorAll(".sidebar a").forEach(link => {
   link.addEventListener("click",event => {
@@ -713,12 +947,16 @@ document.querySelectorAll(".sidebar a").forEach(link => {
       loadReferrals();
     }else if(page === "rewards"){
       loadRewards();
+    }else if(page === "tasks"){
+      loadTasks();
     }else{
       setActivePage(page);
       showComingSoon();
     }
   });
 });
+
+/* LOGIN */
 
 $("loginForm").addEventListener("submit",async function(event){
   event.preventDefault();
@@ -746,12 +984,16 @@ $("loginForm").addEventListener("submit",async function(event){
   $("loginButton").textContent = "LOGIN TO DASHBOARD";
 });
 
+/* LOGOUT */
+
 $("logoutButton").addEventListener("click",async function(){
   await supabaseClient.auth.signOut();
   showLogin();
   $("password").value = "";
   $("loginMessage").textContent = "";
 });
+
+/* SESSION CHECK */
 
 async function checkSession(){
   const {data,error} = await supabaseClient.auth.getSession();
