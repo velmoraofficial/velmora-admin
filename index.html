@@ -6,11 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VELMORA | Admin Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh}
-button,input{font-family:inherit}
+button,input,select,textarea{font-family:inherit}
 .login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .login-box{width:100%;max-width:390px;background:#141414;border:1px solid #333;border-radius:14px;padding:35px}
 .login-logo{text-align:center;font-size:25px;font-weight:800;letter-spacing:5px;margin-bottom:10px}
@@ -46,7 +45,10 @@ main{flex:1;padding:35px;min-width:0}
 .status{display:inline-block;margin-top:12px;padding:8px 13px;border:1px solid #555;border-radius:20px;color:#ddd;font-size:12px}
 .refresh,.action-button{margin-top:18px;background:#eee;color:#080808;border:0;padding:11px 16px;border-radius:6px;font-weight:bold;cursor:pointer}
 .refresh:disabled,.action-button:disabled{opacity:.5;cursor:not-allowed}
-.search-box{width:100%;max-width:430px;background:#080808;border:1px solid #444;border-radius:7px;padding:13px;color:white;outline:none;margin:5px 0 18px}
+.search-box,.field{width:100%;max-width:430px;background:#080808;border:1px solid #444;border-radius:7px;padding:13px;color:white;outline:none;margin:5px 0 18px}
+.field{max-width:100%;margin:7px 0 15px}
+.field-label{display:block;color:#aaa;font-size:13px;margin:12px 0 5px}
+textarea.field{min-height:85px;resize:vertical}
 .table-wrap{width:100%;overflow-x:auto}
 table{width:100%;border-collapse:collapse;min-width:650px}
 th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #292929;font-size:13px}
@@ -61,7 +63,10 @@ tbody tr:hover{background:#202020}
 .detail-item strong{font-size:16px}
 .back-button{background:#252525;color:white;border:1px solid #444;padding:10px 14px;border-radius:6px;cursor:pointer;margin-bottom:20px}
 .error-text{color:#ff7777!important}
+.success-text{color:#8de0a5!important}
 .empty{padding:25px;text-align:center;color:#888}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
+.notice{background:#0b0b0b;border:1px solid #333;border-radius:7px;padding:13px;color:#aaa;font-size:13px;line-height:1.6;margin:12px 0}
 footer{color:#555;text-align:center;padding:25px;font-size:12px}
 @media(max-width:650px){
 .sidebar{width:65px;padding:20px 5px}
@@ -78,937 +83,796 @@ header{padding:0 15px}
 }
 </style>
 </head>
-
 <body>
 
 <div class="login-screen" id="loginScreen">
-  <div class="login-box">
-    <div class="login-logo">VELMORA <span>ADMIN</span></div>
-    <p class="login-subtitle">Secure Administrator Login</p>
-    <form id="loginForm">
-      <label>Email Address</label>
-      <input type="email" id="email" placeholder="Admin email" required>
-      <label>Password</label>
-      <input type="password" id="password" placeholder="Admin password" required>
-      <button type="submit" id="loginButton">LOGIN TO DASHBOARD</button>
-      <p id="loginMessage"></p>
-    </form>
-  </div>
+<div class="login-box">
+<div class="login-logo">VELMORA <span>ADMIN</span></div>
+<p class="login-subtitle">Secure Administrator Login</p>
+<form id="loginForm">
+<label>Email Address</label>
+<input type="email" id="email" placeholder="Admin email" required>
+<label>Password</label>
+<input type="password" id="password" placeholder="Admin password" required>
+<button type="submit" id="loginButton">LOGIN TO DASHBOARD</button>
+<p id="loginMessage"></p>
+</form>
+</div>
 </div>
 
 <div id="dashboard">
 <header>
-  <div class="logo">VELMORA <span>ADMIN</span></div>
-  <div class="header-right">
-    <div class="admin">ADMINISTRATOR PANEL</div>
-    <button class="logout" id="logoutButton">Logout</button>
-  </div>
+<div class="logo">VELMORA <span>ADMIN</span></div>
+<div class="header-right">
+<div class="admin">ADMINISTRATOR PANEL</div>
+<button class="logout" id="logoutButton">Logout</button>
+</div>
 </header>
 
 <div class="container">
 <aside class="sidebar">
-  <h4>MAIN MENU</h4>
-  <a class="active" data-page="dashboard">▣ Dashboard</a>
-  <a data-page="users">♙ Users</a>
-  <a data-page="coming">◈ Balance</a>
-  <a data-page="tasks">▤ Tasks</a>
-  <a data-page="referrals">♧ Referrals</a>
-  <a data-page="rewards">◷ Rewards</a>
-  <h4>SETTINGS</h4>
-  <a data-page="coming">⚙ Settings</a>
+<h4>MAIN MENU</h4>
+<a class="active" data-page="dashboard">▣ Dashboard</a>
+<a data-page="users">♙ Users</a>
+<a data-page="balance">◈ Balance</a>
+<a data-page="tasks">▤ Tasks</a>
+<a data-page="referrals">♧ Referrals</a>
+<a data-page="rewards">◷ Rewards</a>
+<h4>SETTINGS</h4>
+<a data-page="coming">⚙ Settings</a>
 </aside>
-
 <main id="mainContent"></main>
 </div>
-
 <footer>VELMORA ADMINISTRATION © 2026</footer>
 </div>
 
 <script>
-const SUPABASE_URL = "https://xbisgjjybwrmeommzpre.supabase.co";
-const SUPABASE_KEY = "sb_publishable_iStKwJJ25QnVjJHFvwpieg_jchjL7OR";
+const SUPABASE_URL="https://xbisgjjybwrmeommzpre.supabase.co";
+const SUPABASE_KEY="sb_publishable_iStKwJJ25QnVjJHFvwpieg_jchjL7OR";
 
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const mainContent=$("mainContent");
 
-const $ = id => document.getElementById(id);
-const mainContent = $("mainContent");
-
-let allUsers = [];
-let allReferrals = [];
-let allRewards = [];
-let allTasks = [];
-let allUserTasks = [];
-let selectedUserId = null;
+let allUsers=[];
+let allReferrals=[];
+let allRewards=[];
+let allTasks=[];
+let allUserTasks=[];
+let selectedUserId=null;
+let balanceSearchQuery="";
 
 function formatNumber(value){
-  return Number(value || 0).toLocaleString("en-US", {
-    maximumFractionDigits: 4
-  });
+return Number(value||0).toLocaleString("en-US",{maximumFractionDigits:4});
 }
 
 function safe(value){
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[char]);
+return String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[char]);
 }
 
 function formatDate(value){
-  if(!value) return "—";
-  const date = new Date(value);
-  return isNaN(date) ? "—" : date.toLocaleString();
+if(!value)return "—";
+const date=new Date(value);
+return isNaN(date)?"—":date.toLocaleString();
 }
 
 function showDashboard(){
-  $("loginScreen").style.display = "none";
-  $("dashboard").style.display = "block";
+$("loginScreen").style.display="none";
+$("dashboard").style.display="block";
 }
 
 function showLogin(){
-  $("dashboard").style.display = "none";
-  $("loginScreen").style.display = "flex";
+$("dashboard").style.display="none";
+$("loginScreen").style.display="flex";
 }
 
 async function verifyAdmin(){
-  const {data,error} = await supabaseClient.auth.getUser();
+const {data,error}=await supabaseClient.auth.getUser();
 
-  if(error || !data.user){
-    await supabaseClient.auth.signOut();
-    showLogin();
-    return false;
-  }
+if(error||!data.user){
+await supabaseClient.auth.signOut();
+showLogin();
+return false;
+}
 
-  if(data.user.app_metadata?.role !== "admin"){
-    await supabaseClient.auth.signOut();
-    showLogin();
-    $("loginMessage").textContent = "Access denied. Administrator account required.";
-    return false;
-  }
+if(data.user.app_metadata?.role!=="admin"){
+await supabaseClient.auth.signOut();
+showLogin();
+$("loginMessage").textContent="Access denied. Administrator account required.";
+return false;
+}
 
-  showDashboard();
-  return true;
+showDashboard();
+return true;
 }
 
 function setActivePage(page){
-  document.querySelectorAll(".sidebar a").forEach(link => {
-    link.classList.toggle("active", link.dataset.page === page);
-  });
+document.querySelectorAll(".sidebar a").forEach(link=>{
+link.classList.toggle("active",link.dataset.page===page);
+});
 }
 
 /* DASHBOARD */
 
 async function loadDashboardStats(){
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Dashboard Overview</h1>
-      <p>Welcome back to VELMORA administration.</p>
-    </div>
-    <p class="muted">Loading dashboard statistics...</p>
-  `;
+mainContent.innerHTML=`
+<div class="heading"><h1>Dashboard Overview</h1>
+<p>Welcome back to VELMORA administration.</p></div>
+<p class="muted">Loading dashboard statistics...</p>`;
 
-  const {data,error} = await supabaseClient.rpc("get_admin_dashboard_stats");
+const {data,error}=await supabaseClient.rpc("get_admin_dashboard_stats");
 
-  if(error){
-    mainContent.innerHTML = `
-      <div class="heading"><h1>Dashboard Overview</h1></div>
-      <div class="section"><p class="error-text">Database error: ${safe(error.message)}</p></div>
-    `;
-    return;
-  }
+if(error){
+mainContent.innerHTML=`
+<div class="heading"><h1>Dashboard Overview</h1></div>
+<div class="section"><p class="error-text">Database error: ${safe(error.message)}</p></div>`;
+return;
+}
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Dashboard Overview</h1>
-      <p>Welcome back to VELMORA administration.</p>
-    </div>
+mainContent.innerHTML=`
+<div class="heading"><h1>Dashboard Overview</h1>
+<p>Welcome back to VELMORA administration.</p></div>
+<div class="cards">
+<div class="card"><small>TOTAL USERS</small><h2>${formatNumber(data.total_users)}</h2><p>Registered accounts</p></div>
+<div class="card"><small>TOTAL V SUPPLY</small><h2>${formatNumber(data.total_supply)} V</h2><p>Combined user balance</p></div>
+<div class="card"><small>TOTAL REWARDS</small><h2>${formatNumber(data.total_rewards)} V</h2><p>Rewards distributed</p></div>
+<div class="card"><small>SYSTEM STATUS</small><h2>ONLINE</h2><p>Connected to Supabase</p></div>
+</div>
+<div class="section"><h2>System Overview</h2>
+<p>Live database statistics loaded successfully.</p>
+<div class="status">DATABASE CONNECTED</div><br>
+<button class="refresh" id="refreshStats">REFRESH DATA</button></div>`;
 
-    <div class="cards">
-      <div class="card">
-        <small>TOTAL USERS</small>
-        <h2>${formatNumber(data.total_users)}</h2>
-        <p>Registered accounts</p>
-      </div>
-      <div class="card">
-        <small>TOTAL V SUPPLY</small>
-        <h2>${formatNumber(data.total_supply)} V</h2>
-        <p>Combined user balance</p>
-      </div>
-      <div class="card">
-        <small>TOTAL REWARDS</small>
-        <h2>${formatNumber(data.total_rewards)} V</h2>
-        <p>Rewards distributed</p>
-      </div>
-      <div class="card">
-        <small>SYSTEM STATUS</small>
-        <h2>ONLINE</h2>
-        <p>Connected to Supabase</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>System Overview</h2>
-      <p>Live database statistics loaded successfully.</p>
-      <div class="status">DATABASE CONNECTED</div><br>
-      <button class="refresh" id="refreshStats">REFRESH DATA</button>
-    </div>
-  `;
-
-  $("refreshStats").addEventListener("click",loadDashboardStats);
+$("refreshStats").addEventListener("click",loadDashboardStats);
 }
 
 /* USERS */
 
 async function loadUsers(){
-  setActivePage("users");
+setActivePage("users");
+mainContent.innerHTML=`<div class="heading"><h1>User Management</h1>
+<p>View and search registered VELMORA users.</p></div><p class="muted">Loading users...</p>`;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>User Management</h1>
-      <p>View and search registered VELMORA users.</p>
-    </div>
-    <p class="muted">Loading users...</p>
-  `;
+const {data,error}=await supabaseClient.from("profiles")
+.select("telegram_user_id,username,first_name,balance,created_at,referral_code")
+.order("created_at",{ascending:false}).limit(500);
 
-  const {data,error} = await supabaseClient
-    .from("profiles")
-    .select("telegram_user_id,username,first_name,balance,created_at,referral_code")
-    .order("created_at",{ascending:false})
-    .limit(500);
+if(error){
+mainContent.innerHTML=`<div class="heading"><h1>User Management</h1></div>
+<div class="section"><p class="error-text">Could not load users: ${safe(error.message)}</p></div>`;
+return;
+}
 
-  if(error){
-    mainContent.innerHTML = `
-      <div class="heading"><h1>User Management</h1></div>
-      <div class="section"><p class="error-text">Could not load users: ${safe(error.message)}</p></div>
-    `;
-    return;
-  }
-
-  allUsers = data || [];
-  renderUsers(allUsers);
+allUsers=data||[];
+renderUsers(allUsers);
 }
 
 function renderUsers(users){
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>User Management</h1>
-      <p>Registered VELMORA accounts.</p>
-    </div>
+mainContent.innerHTML=`
+<div class="heading"><h1>User Management</h1><p>Registered VELMORA accounts.</p></div>
+<div class="section"><h2>All Users (${users.length})</h2>
+<input class="search-box" id="userSearch" placeholder="Search username or Telegram ID...">
+<div class="table-wrap"><table><thead><tr>
+<th>TELEGRAM ID</th><th>USERNAME</th><th>NAME</th><th>BALANCE</th><th>JOINED</th><th>ACTION</th>
+</tr></thead><tbody id="usersTableBody"></tbody></table></div>
+<p class="muted" style="margin-top:15px">Showing up to 500 users.</p></div>`;
 
-    <div class="section">
-      <h2>All Users (${users.length})</h2>
-      <input class="search-box" id="userSearch"
-        placeholder="Search username or Telegram ID...">
+const tbody=$("usersTableBody");
+tbody.innerHTML=users.length?users.map(user=>`
+<tr><td>${safe(user.telegram_user_id)}</td>
+<td>${safe(user.username?"@"+user.username:"—")}</td>
+<td>${safe(user.first_name||"—")}</td>
+<td>${formatNumber(user.balance)} V</td>
+<td>${safe(user.created_at?new Date(user.created_at).toLocaleDateString():"—")}</td>
+<td><button class="view-button" data-user-id="${safe(user.telegram_user_id)}">VIEW</button></td></tr>
+`).join(""):`<tr><td colspan="6" class="empty">No users found.</td></tr>`;
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>TELEGRAM ID</th>
-              <th>USERNAME</th>
-              <th>NAME</th>
-              <th>BALANCE</th>
-              <th>JOINED</th>
-              <th>ACTION</th>
-            </tr>
-          </thead>
-          <tbody id="usersTableBody"></tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:15px">Showing up to 500 users.</p>
-    </div>
-  `;
+$("userSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+const filtered=allUsers.filter(user=>
+String(user.telegram_user_id).includes(query)||
+String(user.username||"").toLowerCase().includes(query)||
+String(user.first_name||"").toLowerCase().includes(query));
+renderUsers(filtered);
+$("userSearch").value=query;
+$("userSearch").focus();
+$("userSearch").setSelectionRange(query.length,query.length);
+});
 
-  const tbody = $("usersTableBody");
-
-  if(!users.length){
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">No users found.</td></tr>`;
-  }else{
-    tbody.innerHTML = users.map(user => `
-      <tr>
-        <td>${safe(user.telegram_user_id)}</td>
-        <td>${safe(user.username ? "@"+user.username : "—")}</td>
-        <td>${safe(user.first_name || "—")}</td>
-        <td>${formatNumber(user.balance)} V</td>
-        <td>${safe(user.created_at ? new Date(user.created_at).toLocaleDateString() : "—")}</td>
-        <td><button class="view-button" data-user-id="${safe(user.telegram_user_id)}">VIEW</button></td>
-      </tr>
-    `).join("");
-  }
-
-  $("userSearch").addEventListener("input",function(){
-    const query = this.value.trim().toLowerCase();
-    const filtered = allUsers.filter(user =>
-      String(user.telegram_user_id).includes(query) ||
-      String(user.username || "").toLowerCase().includes(query) ||
-      String(user.first_name || "").toLowerCase().includes(query)
-    );
-    renderUsers(filtered);
-    $("userSearch").value = query;
-    $("userSearch").focus();
-    $("userSearch").setSelectionRange(query.length,query.length);
-  });
-
-  tbody.querySelectorAll(".view-button").forEach(button => {
-    button.addEventListener("click",() => {
-      showUserDetails(button.dataset.userId);
-    });
-  });
+tbody.querySelectorAll(".view-button").forEach(button=>{
+button.addEventListener("click",()=>showUserDetails(button.dataset.userId));
+});
 }
 
 async function showUserDetails(userId){
-  selectedUserId = String(userId);
-  const user = allUsers.find(item =>
-    String(item.telegram_user_id) === selectedUserId
-  );
+selectedUserId=String(userId);
+const user=allUsers.find(item=>String(item.telegram_user_id)===selectedUserId);
+if(!user)return;
 
-  if(!user) return;
+setActivePage("users");
+mainContent.innerHTML=`
+<button class="back-button" id="backToUsers">← BACK TO USERS</button>
+<div class="heading"><h1>User Details</h1><p>Telegram ID: ${safe(user.telegram_user_id)}</p></div>
+<div class="section"><h2>Profile Information</h2><div class="detail-grid">
+<div class="detail-item"><small>USERNAME</small><strong>${safe(user.username?"@"+user.username:"—")}</strong></div>
+<div class="detail-item"><small>FIRST NAME</small><strong>${safe(user.first_name||"—")}</strong></div>
+<div class="detail-item"><small>TELEGRAM ID</small><strong>${safe(user.telegram_user_id)}</strong></div>
+<div class="detail-item"><small>BALANCE</small><strong>${formatNumber(user.balance)} V</strong></div>
+<div class="detail-item"><small>REFERRAL CODE</small><strong>${safe(user.referral_code||"—")}</strong></div>
+<div class="detail-item"><small>JOINED</small><strong>${safe(formatDate(user.created_at))}</strong></div>
+</div></div>
+<div class="section"><h2>Referral History</h2><p id="referralContent">Loading referral history...</p></div>
+<div class="section"><h2>Reward History</h2><div id="rewardContent" class="muted">Loading reward history...</div></div>`;
 
-  setActivePage("users");
+$("backToUsers").addEventListener("click",loadUsers);
 
-  mainContent.innerHTML = `
-    <button class="back-button" id="backToUsers">← BACK TO USERS</button>
-    <div class="heading">
-      <h1>User Details</h1>
-      <p>Telegram ID: ${safe(user.telegram_user_id)}</p>
-    </div>
-    <div class="section">
-      <h2>Profile Information</h2>
-      <div class="detail-grid">
-        <div class="detail-item"><small>USERNAME</small><strong>${safe(user.username ? "@"+user.username : "—")}</strong></div>
-        <div class="detail-item"><small>FIRST NAME</small><strong>${safe(user.first_name || "—")}</strong></div>
-        <div class="detail-item"><small>TELEGRAM ID</small><strong>${safe(user.telegram_user_id)}</strong></div>
-        <div class="detail-item"><small>BALANCE</small><strong>${formatNumber(user.balance)} V</strong></div>
-        <div class="detail-item"><small>REFERRAL CODE</small><strong>${safe(user.referral_code || "—")}</strong></div>
-        <div class="detail-item"><small>JOINED</small><strong>${safe(formatDate(user.created_at))}</strong></div>
-      </div>
-    </div>
-    <div class="section">
-      <h2>Referral History</h2>
-      <p id="referralContent">Loading referral history...</p>
-    </div>
-    <div class="section">
-      <h2>Reward History</h2>
-      <div id="rewardContent" class="muted">Loading reward history...</div>
-    </div>
-  `;
+const [referralResult,rewardResult]=await Promise.all([
+supabaseClient.from("referrals")
+.select("referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
+.or(`referrer_telegram_user_id.eq.${selectedUserId},referred_telegram_user_id.eq.${selectedUserId}`)
+.order("created_at",{ascending:false}).limit(100),
+supabaseClient.from("reward_ledger")
+.select("reward_type,amount,reference_key,description,created_at")
+.eq("telegram_user_id",selectedUserId).order("created_at",{ascending:false}).limit(100)
+]);
 
-  $("backToUsers").addEventListener("click",loadUsers);
+if(selectedUserId!==String(userId))return;
 
-  const [referralResult,rewardResult] = await Promise.all([
-    supabaseClient
-      .from("referrals")
-      .select("referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
-      .or(`referrer_telegram_user_id.eq.${selectedUserId},referred_telegram_user_id.eq.${selectedUserId}`)
-      .order("created_at",{ascending:false})
-      .limit(100),
+if(referralResult.error){
+$("referralContent").innerHTML=`<span class="error-text">Referral error: ${safe(referralResult.error.message)}</span>`;
+}else{
+const referrals=referralResult.data||[];
+$("referralContent").innerHTML=referrals.length?`
+<div class="table-wrap"><table><thead><tr><th>TYPE</th><th>TELEGRAM ID</th><th>STATUS</th><th>DATE</th></tr></thead>
+<tbody>${referrals.map(ref=>{
+const isReferrer=String(ref.referrer_telegram_user_id)===selectedUserId;
+return `<tr><td>${isReferrer?"Referred user":"Referred by"}</td>
+<td>${safe(isReferrer?ref.referred_telegram_user_id:ref.referrer_telegram_user_id)}</td>
+<td>${safe(ref.status||"—")}</td><td>${safe(formatDate(ref.created_at))}</td></tr>`;
+}).join("")}</tbody></table></div>`:"No referral records found.";
+}
 
-    supabaseClient
-      .from("reward_ledger")
-      .select("reward_type,amount,reference_key,description,created_at")
-      .eq("telegram_user_id",selectedUserId)
-      .order("created_at",{ascending:false})
-      .limit(100)
-  ]);
+if(rewardResult.error){
+$("rewardContent").innerHTML=`<span class="error-text">Reward error: ${safe(rewardResult.error.message)}</span>`;
+}else{
+const rewards=rewardResult.data||[];
+$("rewardContent").innerHTML=rewards.length?`
+<div class="table-wrap"><table><thead><tr><th>TYPE</th><th>AMOUNT</th><th>DESCRIPTION</th><th>DATE</th></tr></thead>
+<tbody>${rewards.map(reward=>`<tr><td>${safe(reward.reward_type)}</td>
+<td>${formatNumber(reward.amount)} V</td><td>${safe(reward.description||reward.reference_key||"—")}</td>
+<td>${safe(formatDate(reward.created_at))}</td></tr>`).join("")}</tbody></table></div>`:"No reward records found.";
+}
+}
 
-  if(selectedUserId !== String(userId)) return;
+/* BALANCE MANAGEMENT */
 
-  if(referralResult.error){
-    $("referralContent").innerHTML =
-      `<span class="error-text">Referral error: ${safe(referralResult.error.message)}</span>`;
-  }else{
-    const referrals = referralResult.data || [];
+async function loadBalance(){
+setActivePage("balance");
+mainContent.innerHTML=`
+<div class="heading"><h1>Balance Management</h1>
+<p>View user balances and make secure balance adjustments.</p></div>
+<p class="muted">Loading user balances and adjustment history...</p>`;
 
-    $("referralContent").innerHTML = referrals.length
-      ? `<div class="table-wrap"><table>
-          <thead><tr><th>TYPE</th><th>TELEGRAM ID</th><th>STATUS</th><th>DATE</th></tr></thead>
-          <tbody>${referrals.map(ref => {
-            const isReferrer = String(ref.referrer_telegram_user_id) === selectedUserId;
-            return `<tr>
-              <td>${isReferrer ? "Referred user" : "Referred by"}</td>
-              <td>${safe(isReferrer ? ref.referred_telegram_user_id : ref.referrer_telegram_user_id)}</td>
-              <td>${safe(ref.status || "—")}</td>
-              <td>${safe(formatDate(ref.created_at))}</td>
-            </tr>`;
-          }).join("")}</tbody>
-        </table></div>`
-      : "No referral records found.";
-  }
+const [usersResult,historyResult]=await Promise.all([
+supabaseClient.from("profiles")
+.select("telegram_user_id,username,first_name,balance,created_at")
+.order("created_at",{ascending:false}).limit(500),
+supabaseClient.from("reward_ledger")
+.select("id,telegram_user_id,reward_type,amount,description,reference_key,created_at")
+.in("reward_type",["admin_balance_add","admin_balance_deduct"])
+.order("created_at",{ascending:false}).limit(500)
+]);
 
-  if(rewardResult.error){
-    $("rewardContent").innerHTML =
-      `<span class="error-text">Reward error: ${safe(rewardResult.error.message)}</span>`;
-  }else{
-    const rewards = rewardResult.data || [];
+if(usersResult.error){
+mainContent.innerHTML=`
+<div class="heading"><h1>Balance Management</h1></div>
+<div class="section"><p class="error-text">Could not load users: ${safe(usersResult.error.message)}</p></div>`;
+return;
+}
 
-    $("rewardContent").innerHTML = rewards.length
-      ? `<div class="table-wrap"><table>
-          <thead><tr><th>TYPE</th><th>AMOUNT</th><th>DESCRIPTION</th><th>DATE</th></tr></thead>
-          <tbody>${rewards.map(reward => `
-            <tr>
-              <td>${safe(reward.reward_type)}</td>
-              <td>${formatNumber(reward.amount)} V</td>
-              <td>${safe(reward.description || reward.reference_key || "—")}</td>
-              <td>${safe(formatDate(reward.created_at))}</td>
-            </tr>
-          `).join("")}</tbody>
-        </table></div>`
-      : "No reward records found.";
-  }
+allUsers=usersResult.data||[];
+renderBalancePage(historyResult.data||[],historyResult.error);
+}
+
+function renderBalancePage(history,historyError){
+const totalBalance=allUsers.reduce((sum,user)=>sum+Number(user.balance||0),0);
+
+mainContent.innerHTML=`
+<div class="heading"><h1>Balance Management</h1>
+<p>View user balances and securely add or deduct V tokens.</p></div>
+
+<div class="cards">
+<div class="card"><small>USERS LOADED</small><h2>${formatNumber(allUsers.length)}</h2><p>Maximum 500 users</p></div>
+<div class="card"><small>COMBINED BALANCE</small><h2>${formatNumber(totalBalance)} V</h2><p>For users currently loaded</p></div>
+<div class="card"><small>ADJUSTMENTS LOADED</small><h2>${formatNumber(history.length)}</h2><p>Admin adjustment records</p></div>
+</div>
+
+<div class="section">
+<h2>Find User Balance</h2>
+<input class="search-box" id="balanceSearch" placeholder="Search username or Telegram ID...">
+<div class="table-wrap"><table><thead><tr>
+<th>TELEGRAM ID</th><th>USERNAME</th><th>NAME</th><th>CURRENT BALANCE</th><th>ACTION</th>
+</tr></thead><tbody id="balanceUsersBody"></tbody></table></div>
+<p class="muted" style="margin-top:12px">Showing up to 500 users.</p>
+</div>
+
+<div class="section" id="balanceAdjustSection">
+<h2>Adjust User Balance</h2>
+<p>Select a user from the table above to make an adjustment.</p>
+<div id="balanceSelectedUser" class="notice">No user selected.</div>
+<form id="balanceForm">
+<div class="form-row">
+<div><label class="field-label" for="balanceAction">ACTION</label>
+<select class="field" id="balanceAction" required>
+<option value="add">Add balance</option>
+<option value="deduct">Deduct balance</option>
+</select></div>
+<div><label class="field-label" for="balanceAmount">AMOUNT (V)</label>
+<input class="field" id="balanceAmount" type="number" min="0.0001" step="0.0001" placeholder="Enter amount" required></div>
+</div>
+<label class="field-label" for="balanceReason">REASON</label>
+<textarea class="field" id="balanceReason" maxlength="250" placeholder="Why are you adjusting this balance?" required></textarea>
+<button class="action-button" id="balanceSubmit" type="submit" disabled>SELECT A USER FIRST</button>
+<p id="balanceMessage" class="muted" style="margin-top:15px"></p>
+</form>
+</div>
+
+<div class="section">
+<h2>Admin Adjustment History</h2>
+${historyError?`<p class="error-text">History error: ${safe(historyError.message)}</p>`:`
+<div class="table-wrap"><table><thead><tr>
+<th>TELEGRAM ID</th><th>TYPE</th><th>AMOUNT</th><th>REASON</th><th>DATE</th>
+</tr></thead><tbody id="balanceHistoryBody"></tbody></table></div>
+<p class="muted" style="margin-top:12px">Showing up to 500 latest admin adjustments.</p>`}
+</div>`;
+
+renderBalanceUsers(allUsers);
+if(!historyError)renderBalanceHistory(history);
+
+$("balanceSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+const filtered=allUsers.filter(user=>
+String(user.telegram_user_id).includes(query)||
+String(user.username||"").toLowerCase().includes(query)||
+String(user.first_name||"").toLowerCase().includes(query));
+renderBalanceUsers(filtered);
+});
+
+$("balanceForm").addEventListener("submit",submitBalanceAdjustment);
+}
+
+function renderBalanceUsers(users){
+const tbody=$("balanceUsersBody");
+if(!tbody)return;
+
+tbody.innerHTML=users.length?users.map(user=>`
+<tr>
+<td>${safe(user.telegram_user_id)}</td>
+<td>${safe(user.username?"@"+user.username:"—")}</td>
+<td>${safe(user.first_name||"—")}</td>
+<td>${formatNumber(user.balance)} V</td>
+<td><button class="view-button" data-balance-user="${safe(user.telegram_user_id)}">SELECT</button></td>
+</tr>`).join(""):`<tr><td colspan="5" class="empty">No users found.</td></tr>`;
+
+tbody.querySelectorAll("[data-balance-user]").forEach(button=>{
+button.addEventListener("click",()=>selectBalanceUser(button.dataset.balanceUser));
+});
+}
+
+function selectBalanceUser(userId){
+selectedUserId=String(userId);
+const user=allUsers.find(item=>String(item.telegram_user_id)===selectedUserId);
+if(!user)return;
+
+$("balanceSelectedUser").innerHTML=`
+<strong>Selected User</strong><br>
+Telegram ID: ${safe(user.telegram_user_id)}<br>
+Username: ${safe(user.username?"@"+user.username:"—")}<br>
+Name: ${safe(user.first_name||"—")}<br>
+Current Balance: <strong>${formatNumber(user.balance)} V</strong>`;
+
+$("balanceSubmit").disabled=false;
+$("balanceSubmit").textContent="CONFIRM BALANCE ADJUSTMENT";
+$("balanceMessage").textContent="";
+$("balanceAmount").value="";
+$("balanceReason").value="";
+$("balanceAdjustSection").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function submitBalanceAdjustment(event){
+event.preventDefault();
+
+if(!selectedUserId){
+$("balanceMessage").textContent="Please select a user first.";
+return;
+}
+
+const amount=Number($("balanceAmount").value);
+const action=$("balanceAction").value;
+const reason=$("balanceReason").value.trim();
+const user=allUsers.find(item=>String(item.telegram_user_id)===selectedUserId);
+
+if(!user){
+$("balanceMessage").textContent="Selected user not found. Please select again.";
+return;
+}
+
+if(!Number.isFinite(amount)||amount<=0){
+$("balanceMessage").textContent="Enter a valid amount greater than zero.";
+return;
+}
+
+if(!reason){
+$("balanceMessage").textContent="Please enter a reason for this adjustment.";
+return;
+}
+
+if(action==="deduct"&&Number(user.balance||0)<amount){
+$("balanceMessage").textContent="Insufficient user balance. Cannot deduct this amount.";
+return;
+}
+
+const actionText=action==="add"?"ADD":"DEDUCT";
+const confirmed=confirm(
+`Are you sure you want to ${actionText.toLowerCase()} ${formatNumber(amount)} V ${action==="add"?"to":"from"} Telegram user ${selectedUserId}?`
+);
+
+if(!confirmed)return;
+
+const button=$("balanceSubmit");
+button.disabled=true;
+button.textContent="PROCESSING...";
+$("balanceMessage").textContent="Submitting secure balance adjustment...";
+
+const {data,error}=await supabaseClient.rpc("admin_adjust_balance",{
+p_telegram_user_id:selectedUserId,
+p_amount:amount,
+p_action:action,
+p_reason:reason
+});
+
+if(error){
+$("balanceMessage").innerHTML=`<span class="error-text">Adjustment failed: ${safe(error.message)}</span>`;
+button.disabled=false;
+button.textContent="CONFIRM BALANCE ADJUSTMENT";
+return;
+}
+
+if(!data||data.success!==true){
+$("balanceMessage").innerHTML=`<span class="error-text">The server did not confirm the adjustment. Please refresh and check the balance.</span>`;
+button.disabled=false;
+button.textContent="CONFIRM BALANCE ADJUSTMENT";
+return;
+}
+
+$("balanceMessage").innerHTML=`
+<span class="success-text">Adjustment successful!</span><br>
+Old balance: ${formatNumber(data.old_balance)} V<br>
+New balance: ${formatNumber(data.new_balance)} V`;
+
+await loadBalance();
+}
+
+function renderBalanceHistory(history){
+const tbody=$("balanceHistoryBody");
+if(!tbody)return;
+
+tbody.innerHTML=history.length?history.map(record=>`
+<tr>
+<td>${safe(record.telegram_user_id)}</td>
+<td>${record.reward_type==="admin_balance_add"?"Balance Added":"Balance Deducted"}</td>
+<td>${formatNumber(record.amount)} V</td>
+<td>${safe(record.description||"—")}</td>
+<td>${safe(formatDate(record.created_at))}</td>
+</tr>`).join(""):`<tr><td colspan="5" class="empty">No admin adjustments found.</td></tr>`;
 }
 
 /* REFERRALS */
 
 async function loadReferrals(){
-  setActivePage("referrals");
+setActivePage("referrals");
+mainContent.innerHTML=`<div class="heading"><h1>Referrals Management</h1>
+<p>Monitor referral relationships and qualification status.</p></div><p class="muted">Loading referral records...</p>`;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Referrals Management</h1>
-      <p>Monitor referral relationships and qualification status.</p>
-    </div>
-    <p class="muted">Loading referral records...</p>
-  `;
+const {data,error}=await supabaseClient.from("referrals")
+.select("id,referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
+.order("created_at",{ascending:false}).limit(1000);
 
-  const {data,error} = await supabaseClient
-    .from("referrals")
-    .select("id,referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
-    .order("created_at",{ascending:false})
-    .limit(1000);
-
-  if(error){
-    mainContent.innerHTML = `
-      <div class="heading"><h1>Referrals Management</h1></div>
-      <div class="section">
-        <p class="error-text">Could not load referrals: ${safe(error.message)}</p>
-      </div>
-    `;
-    return;
-  }
-
-  allReferrals = data || [];
-  renderReferrals(allReferrals);
+if(error){
+mainContent.innerHTML=`<div class="heading"><h1>Referrals Management</h1></div>
+<div class="section"><p class="error-text">Could not load referrals: ${safe(error.message)}</p></div>`;
+return;
+}
+allReferrals=data||[];
+renderReferrals(allReferrals);
 }
 
 function renderReferrals(referrals){
-  const total = referrals.length;
-  const qualified = referrals.filter(ref => !!ref.qualified_at).length;
-  const pending = total - qualified;
+const total=referrals.length;
+const qualified=referrals.filter(ref=>!!ref.qualified_at).length;
+const pending=total-qualified;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Referrals Management</h1>
-      <p>Monitor referral relationships and qualification status.</p>
-    </div>
+mainContent.innerHTML=`
+<div class="heading"><h1>Referrals Management</h1><p>Monitor referral relationships and qualification status.</p></div>
+<div class="cards">
+<div class="card"><small>TOTAL REFERRALS</small><h2>${formatNumber(total)}</h2><p>Records currently loaded</p></div>
+<div class="card"><small>QUALIFIED REFERRALS</small><h2>${formatNumber(qualified)}</h2><p>Records with qualification date</p></div>
+<div class="card"><small>NOT YET QUALIFIED</small><h2>${formatNumber(pending)}</h2><p>Records without qualification date</p></div>
+</div>
+<div class="section"><h2>All Referral Records</h2>
+<input class="search-box" id="referralSearch" placeholder="Search Telegram ID, referral code or status...">
+<div class="table-wrap"><table><thead><tr>
+<th>REFERRER ID</th><th>REFERRED USER ID</th><th>REFERRAL CODE</th><th>STATUS</th><th>CREATED</th><th>QUALIFIED</th>
+</tr></thead><tbody id="referralsTableBody"></tbody></table></div>
+<p class="muted" style="margin-top:15px">Showing up to 1,000 latest referral records. Qualified count is based on a non-empty qualified_at date.</p>
+</div>`;
 
-    <div class="cards">
-      <div class="card">
-        <small>TOTAL REFERRALS</small>
-        <h2>${formatNumber(total)}</h2>
-        <p>Records currently loaded</p>
-      </div>
-      <div class="card">
-        <small>QUALIFIED REFERRALS</small>
-        <h2>${formatNumber(qualified)}</h2>
-        <p>Records with qualification date</p>
-      </div>
-      <div class="card">
-        <small>NOT YET QUALIFIED</small>
-        <h2>${formatNumber(pending)}</h2>
-        <p>Records without qualification date</p>
-      </div>
-    </div>
+const tbody=$("referralsTableBody");
+tbody.innerHTML=referrals.length?referrals.map(ref=>`
+<tr><td>${safe(ref.referrer_telegram_user_id)}</td><td>${safe(ref.referred_telegram_user_id)}</td>
+<td>${safe(ref.referral_code||"—")}</td><td>${safe(ref.status||"—")}</td>
+<td>${safe(formatDate(ref.created_at))}</td>
+<td>${safe(ref.qualified_at?new Date(ref.qualified_at).toLocaleString():"Not qualified")}</td></tr>
+`).join(""):`<tr><td colspan="6" class="empty">No referral records found.</td></tr>`;
 
-    <div class="section">
-      <h2>All Referral Records</h2>
-      <input class="search-box" id="referralSearch"
-        placeholder="Search Telegram ID, referral code or status...">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>REFERRER ID</th>
-              <th>REFERRED USER ID</th>
-              <th>REFERRAL CODE</th>
-              <th>STATUS</th>
-              <th>CREATED</th>
-              <th>QUALIFIED</th>
-            </tr>
-          </thead>
-          <tbody id="referralsTableBody"></tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:15px">
-        Showing up to 1,000 latest referral records. Qualified count is based on a non-empty qualified_at date.
-      </p>
-    </div>
-  `;
-
-  const tbody = $("referralsTableBody");
-
-  if(!referrals.length){
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">No referral records found.</td></tr>`;
-  }else{
-    tbody.innerHTML = referrals.map(ref => `
-      <tr>
-        <td>${safe(ref.referrer_telegram_user_id)}</td>
-        <td>${safe(ref.referred_telegram_user_id)}</td>
-        <td>${safe(ref.referral_code || "—")}</td>
-        <td>${safe(ref.status || "—")}</td>
-        <td>${safe(formatDate(ref.created_at))}</td>
-        <td>${safe(ref.qualified_at ? new Date(ref.qualified_at).toLocaleString() : "Not qualified")}</td>
-      </tr>
-    `).join("");
-  }
-
-  $("referralSearch").addEventListener("input",function(){
-    const query = this.value.trim().toLowerCase();
-    const filtered = allReferrals.filter(ref =>
-      String(ref.referrer_telegram_user_id ?? "").toLowerCase().includes(query) ||
-      String(ref.referred_telegram_user_id ?? "").toLowerCase().includes(query) ||
-      String(ref.referral_code || "").toLowerCase().includes(query) ||
-      String(ref.status || "").toLowerCase().includes(query)
-    );
-    renderReferrals(filtered);
-    $("referralSearch").value = query;
-    $("referralSearch").focus();
-    $("referralSearch").setSelectionRange(query.length,query.length);
-  });
+$("referralSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+const filtered=allReferrals.filter(ref=>
+String(ref.referrer_telegram_user_id??"").toLowerCase().includes(query)||
+String(ref.referred_telegram_user_id??"").toLowerCase().includes(query)||
+String(ref.referral_code||"").toLowerCase().includes(query)||
+String(ref.status||"").toLowerCase().includes(query));
+renderReferrals(filtered);
+$("referralSearch").value=query;
+$("referralSearch").focus();
+$("referralSearch").setSelectionRange(query.length,query.length);
+});
 }
 
-/* REWARDS MANAGEMENT */
+/* REWARDS */
 
 async function loadRewards(){
-  setActivePage("rewards");
+setActivePage("rewards");
+mainContent.innerHTML=`<div class="heading"><h1>Rewards Management</h1>
+<p>Review rewards credited to VELMORA users.</p></div><p class="muted">Loading reward records...</p>`;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Rewards Management</h1>
-      <p>Review rewards credited to VELMORA users.</p>
-    </div>
-    <p class="muted">Loading reward records...</p>
-  `;
+const {data,error}=await supabaseClient.from("reward_ledger")
+.select("id,telegram_user_id,reward_type,amount,reference_key,description,created_at")
+.order("created_at",{ascending:false}).limit(1000);
 
-  const {data,error} = await supabaseClient
-    .from("reward_ledger")
-    .select("id,telegram_user_id,reward_type,amount,reference_key,description,created_at")
-    .order("created_at",{ascending:false})
-    .limit(1000);
-
-  if(error){
-    mainContent.innerHTML = `
-      <div class="heading"><h1>Rewards Management</h1></div>
-      <div class="section">
-        <p class="error-text">Could not load rewards: ${safe(error.message)}</p>
-      </div>
-    `;
-    return;
-  }
-
-  allRewards = data || [];
-  renderRewards(allRewards);
+if(error){
+mainContent.innerHTML=`<div class="heading"><h1>Rewards Management</h1></div>
+<div class="section"><p class="error-text">Could not load rewards: ${safe(error.message)}</p></div>`;
+return;
+}
+allRewards=data||[];
+renderRewards(allRewards);
 }
 
 function renderRewards(rewards){
-  const totalRecords = rewards.length;
-  const totalAmount = rewards.reduce((sum,reward) => sum + Number(reward.amount || 0),0);
-  const uniqueUsers = new Set(rewards.map(reward => String(reward.telegram_user_id))).size;
+const totalRecords=rewards.length;
+const totalAmount=rewards.reduce((sum,reward)=>sum+Number(reward.amount||0),0);
+const uniqueUsers=new Set(rewards.map(reward=>String(reward.telegram_user_id))).size;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Rewards Management</h1>
-      <p>Review rewards credited to VELMORA users.</p>
-    </div>
+mainContent.innerHTML=`
+<div class="heading"><h1>Rewards Management</h1><p>Review rewards credited to VELMORA users.</p></div>
+<div class="cards">
+<div class="card"><small>REWARD RECORDS</small><h2>${formatNumber(totalRecords)}</h2><p>Records currently loaded</p></div>
+<div class="card"><small>TOTAL REWARDS</small><h2>${formatNumber(totalAmount)} V</h2><p>Sum of loaded reward records</p></div>
+<div class="card"><small>USERS REWARDED</small><h2>${formatNumber(uniqueUsers)}</h2><p>Unique Telegram accounts</p></div>
+</div>
+<div class="section"><h2>Reward History</h2>
+<input class="search-box" id="rewardSearch" placeholder="Search Telegram ID, reward type or description...">
+<div class="table-wrap"><table><thead><tr>
+<th>TELEGRAM ID</th><th>REWARD TYPE</th><th>AMOUNT</th><th>DESCRIPTION</th><th>REFERENCE</th><th>DATE</th>
+</tr></thead><tbody id="rewardsTableBody"></tbody></table></div>
+<p class="muted" style="margin-top:15px">Showing up to 1,000 latest reward records. Statistics are based on the records currently loaded.</p>
+</div>`;
 
-    <div class="cards">
-      <div class="card">
-        <small>REWARD RECORDS</small>
-        <h2>${formatNumber(totalRecords)}</h2>
-        <p>Records currently loaded</p>
-      </div>
-      <div class="card">
-        <small>TOTAL REWARDS</small>
-        <h2>${formatNumber(totalAmount)} V</h2>
-        <p>Sum of loaded reward records</p>
-      </div>
-      <div class="card">
-        <small>USERS REWARDED</small>
-        <h2>${formatNumber(uniqueUsers)}</h2>
-        <p>Unique Telegram accounts</p>
-      </div>
-    </div>
+const tbody=$("rewardsTableBody");
+tbody.innerHTML=rewards.length?rewards.map(reward=>`
+<tr><td>${safe(reward.telegram_user_id)}</td><td>${safe(reward.reward_type||"—")}</td>
+<td>${formatNumber(reward.amount)} V</td><td>${safe(reward.description||"—")}</td>
+<td>${safe(reward.reference_key||"—")}</td><td>${safe(formatDate(reward.created_at))}</td></tr>
+`).join(""):`<tr><td colspan="6" class="empty">No reward records found.</td></tr>`;
 
-    <div class="section">
-      <h2>Reward History</h2>
-      <input class="search-box" id="rewardSearch"
-        placeholder="Search Telegram ID, reward type or description...">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>TELEGRAM ID</th>
-              <th>REWARD TYPE</th>
-              <th>AMOUNT</th>
-              <th>DESCRIPTION</th>
-              <th>REFERENCE</th>
-              <th>DATE</th>
-            </tr>
-          </thead>
-          <tbody id="rewardsTableBody"></tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:15px">
-        Showing up to 1,000 latest reward records. Statistics are based on the records currently loaded.
-      </p>
-    </div>
-  `;
-
-  const tbody = $("rewardsTableBody");
-
-  if(!rewards.length){
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">No reward records found.</td></tr>`;
-  }else{
-    tbody.innerHTML = rewards.map(reward => `
-      <tr>
-        <td>${safe(reward.telegram_user_id)}</td>
-        <td>${safe(reward.reward_type || "—")}</td>
-        <td>${formatNumber(reward.amount)} V</td>
-        <td>${safe(reward.description || "—")}</td>
-        <td>${safe(reward.reference_key || "—")}</td>
-        <td>${safe(formatDate(reward.created_at))}</td>
-      </tr>
-    `).join("");
-  }
-
-  $("rewardSearch").addEventListener("input",function(){
-    const query = this.value.trim().toLowerCase();
-    const filtered = allRewards.filter(reward =>
-      String(reward.telegram_user_id ?? "").toLowerCase().includes(query) ||
-      String(reward.reward_type || "").toLowerCase().includes(query) ||
-      String(reward.description || "").toLowerCase().includes(query) ||
-      String(reward.reference_key || "").toLowerCase().includes(query)
-    );
-    renderRewards(filtered);
-    $("rewardSearch").value = query;
-    $("rewardSearch").focus();
-    $("rewardSearch").setSelectionRange(query.length,query.length);
-  });
+$("rewardSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+const filtered=allRewards.filter(reward=>
+String(reward.telegram_user_id??"").toLowerCase().includes(query)||
+String(reward.reward_type||"").toLowerCase().includes(query)||
+String(reward.description||"").toLowerCase().includes(query)||
+String(reward.reference_key||"").toLowerCase().includes(query));
+renderRewards(filtered);
+$("rewardSearch").value=query;
+$("rewardSearch").focus();
+$("rewardSearch").setSelectionRange(query.length,query.length);
+});
 }
 
-/* TASKS MANAGEMENT */
+/* TASKS */
 
 async function loadTasks(){
-  setActivePage("tasks");
+setActivePage("tasks");
+mainContent.innerHTML=`<div class="heading"><h1>Tasks Management</h1>
+<p>View available tasks and user task completion records.</p></div><p class="muted">Loading tasks and user records...</p>`;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Tasks Management</h1>
-      <p>View available tasks and user task completion records.</p>
-    </div>
-    <p class="muted">Loading tasks and user records...</p>
-  `;
+const [tasksResult,userTasksResult]=await Promise.all([
+supabaseClient.from("tasks")
+.select("id,task_code,title,description,task_type,target_url,reward_amount,is_active,display_order,created_at")
+.order("display_order",{ascending:true}).limit(500),
+supabaseClient.from("user_tasks")
+.select("id,telegram_user_id,task_id,status,reward_amount,completed_at,created_at")
+.order("created_at",{ascending:false}).limit(1000)
+]);
 
-  const [tasksResult,userTasksResult] = await Promise.all([
-    supabaseClient
-      .from("tasks")
-      .select("id,task_code,title,description,task_type,target_url,reward_amount,is_active,display_order,created_at")
-      .order("display_order",{ascending:true})
-      .limit(500),
-
-    supabaseClient
-      .from("user_tasks")
-      .select("id,telegram_user_id,task_id,status,reward_amount,completed_at,created_at")
-      .order("created_at",{ascending:false})
-      .limit(1000)
-  ]);
-
-  if(tasksResult.error || userTasksResult.error){
-    const errorMessage = tasksResult.error
-      ? "Tasks: " + tasksResult.error.message
-      : "User task records: " + userTasksResult.error.message;
-
-    mainContent.innerHTML = `
-      <div class="heading"><h1>Tasks Management</h1></div>
-      <div class="section">
-        <p class="error-text">Could not load data: ${safe(errorMessage)}</p>
-      </div>
-    `;
-    return;
-  }
-
-  allTasks = tasksResult.data || [];
-  allUserTasks = userTasksResult.data || [];
-
-  renderTasks();
+if(tasksResult.error||userTasksResult.error){
+const errorMessage=tasksResult.error?"Tasks: "+tasksResult.error.message:"User task records: "+userTasksResult.error.message;
+mainContent.innerHTML=`<div class="heading"><h1>Tasks Management</h1></div>
+<div class="section"><p class="error-text">Could not load data: ${safe(errorMessage)}</p></div>`;
+return;
+}
+allTasks=tasksResult.data||[];
+allUserTasks=userTasksResult.data||[];
+renderTasks();
 }
 
 function renderTasks(){
-  const activeTasks = allTasks.filter(task => task.is_active === true).length;
-  const inactiveTasks = allTasks.length - activeTasks;
-  const completedRecords = allUserTasks.filter(record =>
-    String(record.status || "").toLowerCase() === "completed"
-  ).length;
+const activeTasks=allTasks.filter(task=>task.is_active===true).length;
+const inactiveTasks=allTasks.length-activeTasks;
+const completedRecords=allUserTasks.filter(record=>String(record.status||"").toLowerCase()==="completed").length;
 
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Tasks Management</h1>
-      <p>View available tasks and user task completion records.</p>
-    </div>
+mainContent.innerHTML=`
+<div class="heading"><h1>Tasks Management</h1><p>View available tasks and user task completion records.</p></div>
+<div class="cards">
+<div class="card"><small>TOTAL TASKS</small><h2>${formatNumber(allTasks.length)}</h2><p>Tasks currently loaded</p></div>
+<div class="card"><small>ACTIVE TASKS</small><h2>${formatNumber(activeTasks)}</h2><p>Currently enabled tasks</p></div>
+<div class="card"><small>INACTIVE TASKS</small><h2>${formatNumber(inactiveTasks)}</h2><p>Currently disabled tasks</p></div>
+<div class="card"><small>COMPLETED RECORDS</small><h2>${formatNumber(completedRecords)}</h2><p>Records marked completed</p></div>
+</div>
+<div class="section"><h2>All Available Tasks</h2>
+<input class="search-box" id="taskSearch" placeholder="Search task name, code or type...">
+<div class="table-wrap"><table><thead><tr>
+<th>TASK ID</th><th>TASK TITLE</th><th>TASK CODE</th><th>TYPE</th><th>REWARD</th><th>STATUS</th><th>TARGET URL</th>
+</tr></thead><tbody id="tasksTableBody"></tbody></table></div>
+<p class="muted" style="margin-top:15px">Showing up to 500 tasks.</p></div>
+<div class="section"><h2>User Task Completion Records</h2>
+<input class="search-box" id="userTaskSearch" placeholder="Search Telegram ID, task ID or status...">
+<div class="table-wrap"><table><thead><tr>
+<th>RECORD ID</th><th>TELEGRAM ID</th><th>TASK</th><th>STATUS</th><th>REWARD</th><th>CREATED</th><th>COMPLETED</th>
+</tr></thead><tbody id="userTasksTableBody"></tbody></table></div>
+<p class="muted" style="margin-top:15px">Showing up to 1,000 latest user task records.</p></div>`;
 
-    <div class="cards">
-      <div class="card">
-        <small>TOTAL TASKS</small>
-        <h2>${formatNumber(allTasks.length)}</h2>
-        <p>Tasks currently loaded</p>
-      </div>
-      <div class="card">
-        <small>ACTIVE TASKS</small>
-        <h2>${formatNumber(activeTasks)}</h2>
-        <p>Currently enabled tasks</p>
-      </div>
-      <div class="card">
-        <small>INACTIVE TASKS</small>
-        <h2>${formatNumber(inactiveTasks)}</h2>
-        <p>Currently disabled tasks</p>
-      </div>
-      <div class="card">
-        <small>COMPLETED RECORDS</small>
-        <h2>${formatNumber(completedRecords)}</h2>
-        <p>Records marked completed</p>
-      </div>
-    </div>
+renderTasksTable(allTasks);
+renderUserTasksTable(allUserTasks);
 
-    <div class="section">
-      <h2>All Available Tasks</h2>
-      <input class="search-box" id="taskSearch"
-        placeholder="Search task name, code or type...">
+$("taskSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+renderTasksTable(allTasks.filter(task=>
+String(task.title||"").toLowerCase().includes(query)||
+String(task.task_code||"").toLowerCase().includes(query)||
+String(task.task_type||"").toLowerCase().includes(query)||
+String(task.id||"").toLowerCase().includes(query)));
+});
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>TASK ID</th>
-              <th>TASK TITLE</th>
-              <th>TASK CODE</th>
-              <th>TYPE</th>
-              <th>REWARD</th>
-              <th>STATUS</th>
-              <th>TARGET URL</th>
-            </tr>
-          </thead>
-          <tbody id="tasksTableBody"></tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:15px">
-        Showing up to 500 tasks.
-      </p>
-    </div>
-
-    <div class="section">
-      <h2>User Task Completion Records</h2>
-      <input class="search-box" id="userTaskSearch"
-        placeholder="Search Telegram ID, task ID or status...">
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>RECORD ID</th>
-              <th>TELEGRAM ID</th>
-              <th>TASK</th>
-              <th>STATUS</th>
-              <th>REWARD</th>
-              <th>CREATED</th>
-              <th>COMPLETED</th>
-            </tr>
-          </thead>
-          <tbody id="userTasksTableBody"></tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:15px">
-        Showing up to 1,000 latest user task records.
-      </p>
-    </div>
-  `;
-
-  renderTasksTable(allTasks);
-  renderUserTasksTable(allUserTasks);
-
-  $("taskSearch").addEventListener("input",function(){
-    const query = this.value.trim().toLowerCase();
-
-    const filtered = allTasks.filter(task =>
-      String(task.title || "").toLowerCase().includes(query) ||
-      String(task.task_code || "").toLowerCase().includes(query) ||
-      String(task.task_type || "").toLowerCase().includes(query) ||
-      String(task.id || "").toLowerCase().includes(query)
-    );
-
-    renderTasksTable(filtered);
-  });
-
-  $("userTaskSearch").addEventListener("input",function(){
-    const query = this.value.trim().toLowerCase();
-
-    const filtered = allUserTasks.filter(record =>
-      String(record.telegram_user_id || "").toLowerCase().includes(query) ||
-      String(record.task_id || "").toLowerCase().includes(query) ||
-      String(record.status || "").toLowerCase().includes(query) ||
-      String(record.id || "").toLowerCase().includes(query)
-    );
-
-    renderUserTasksTable(filtered);
-  });
+$("userTaskSearch").addEventListener("input",function(){
+const query=this.value.trim().toLowerCase();
+renderUserTasksTable(allUserTasks.filter(record=>
+String(record.telegram_user_id||"").toLowerCase().includes(query)||
+String(record.task_id||"").toLowerCase().includes(query)||
+String(record.status||"").toLowerCase().includes(query)||
+String(record.id||"").toLowerCase().includes(query)));
+});
 }
 
 function renderTasksTable(tasks){
-  const tbody = $("tasksTableBody");
-  if(!tbody) return;
-
-  if(!tasks.length){
-    tbody.innerHTML = `
-      <tr><td colspan="7" class="empty">No tasks found.</td></tr>
-    `;
-    return;
-  }
-
-  tbody.innerHTML = tasks.map(task => `
-    <tr>
-      <td>${safe(task.id)}</td>
-      <td>${safe(task.title || "—")}</td>
-      <td>${safe(task.task_code || "—")}</td>
-      <td>${safe(task.task_type || "—")}</td>
-      <td>${formatNumber(task.reward_amount)} V</td>
-      <td>${task.is_active ? "Active" : "Inactive"}</td>
-      <td>${safe(task.target_url || "—")}</td>
-    </tr>
-  `).join("");
+const tbody=$("tasksTableBody");
+if(!tbody)return;
+tbody.innerHTML=tasks.length?tasks.map(task=>`
+<tr><td>${safe(task.id)}</td><td>${safe(task.title||"—")}</td>
+<td>${safe(task.task_code||"—")}</td><td>${safe(task.task_type||"—")}</td>
+<td>${formatNumber(task.reward_amount)} V</td><td>${task.is_active?"Active":"Inactive"}</td>
+<td>${safe(task.target_url||"—")}</td></tr>
+`).join(""):`<tr><td colspan="7" class="empty">No tasks found.</td></tr>`;
 }
 
 function renderUserTasksTable(records){
-  const tbody = $("userTasksTableBody");
-  if(!tbody) return;
-
-  if(!records.length){
-    tbody.innerHTML = `
-      <tr><td colspan="7" class="empty">No user task records found.</td></tr>
-    `;
-    return;
-  }
-
-  tbody.innerHTML = records.map(record => {
-    const task = allTasks.find(item =>
-      String(item.id) === String(record.task_id)
-    );
-
-    return `
-      <tr>
-        <td>${safe(record.id)}</td>
-        <td>${safe(record.telegram_user_id)}</td>
-        <td>${safe(task ? task.title : "Task ID: " + record.task_id)}</td>
-        <td>${safe(record.status || "—")}</td>
-        <td>${formatNumber(record.reward_amount)} V</td>
-        <td>${safe(formatDate(record.created_at))}</td>
-        <td>${safe(formatDate(record.completed_at))}</td>
-      </tr>
-    `;
-  }).join("");
+const tbody=$("userTasksTableBody");
+if(!tbody)return;
+tbody.innerHTML=records.length?records.map(record=>{
+const task=allTasks.find(item=>String(item.id)===String(record.task_id));
+return `<tr><td>${safe(record.id)}</td><td>${safe(record.telegram_user_id)}</td>
+<td>${safe(task?task.title:"Task ID: "+record.task_id)}</td>
+<td>${safe(record.status||"—")}</td><td>${formatNumber(record.reward_amount)} V</td>
+<td>${safe(formatDate(record.created_at))}</td><td>${safe(formatDate(record.completed_at))}</td></tr>`;
+}).join(""):`<tr><td colspan="7" class="empty">No user task records found.</td></tr>`;
 }
 
 /* COMING SOON */
 
 function showComingSoon(){
-  mainContent.innerHTML = `
-    <div class="heading">
-      <h1>Coming Soon</h1>
-      <p>This section will be available in a future update.</p>
-    </div>
-  `;
+mainContent.innerHTML=`<div class="heading"><h1>Coming Soon</h1>
+<p>This section will be available in a future update.</p></div>`;
 }
 
 /* NAVIGATION */
 
-document.querySelectorAll(".sidebar a").forEach(link => {
-  link.addEventListener("click",event => {
-    event.preventDefault();
-    const page = link.dataset.page;
+document.querySelectorAll(".sidebar a").forEach(link=>{
+link.addEventListener("click",event=>{
+event.preventDefault();
+const page=link.dataset.page;
 
-    if(page === "dashboard"){
-      setActivePage("dashboard");
-      loadDashboardStats();
-    }else if(page === "users"){
-      loadUsers();
-    }else if(page === "referrals"){
-      loadReferrals();
-    }else if(page === "rewards"){
-      loadRewards();
-    }else if(page === "tasks"){
-      loadTasks();
-    }else{
-      setActivePage(page);
-      showComingSoon();
-    }
-  });
+if(page==="dashboard"){
+setActivePage("dashboard");
+loadDashboardStats();
+}else if(page==="users"){
+loadUsers();
+}else if(page==="balance"){
+loadBalance();
+}else if(page==="referrals"){
+loadReferrals();
+}else if(page==="rewards"){
+loadRewards();
+}else if(page==="tasks"){
+loadTasks();
+}else{
+setActivePage(page);
+showComingSoon();
+}
+});
 });
 
 /* LOGIN */
 
 $("loginForm").addEventListener("submit",async function(event){
-  event.preventDefault();
+event.preventDefault();
+$("loginButton").disabled=true;
+$("loginButton").textContent="PLEASE WAIT...";
+$("loginMessage").textContent="";
 
-  $("loginButton").disabled = true;
-  $("loginButton").textContent = "PLEASE WAIT...";
-  $("loginMessage").textContent = "";
+const {error}=await supabaseClient.auth.signInWithPassword({
+email:$("email").value.trim(),
+password:$("password").value
+});
 
-  const {error} = await supabaseClient.auth.signInWithPassword({
-    email:$("email").value.trim(),
-    password:$("password").value
-  });
+if(error){
+$("loginMessage").textContent=error.message;
+}else{
+const isAdmin=await verifyAdmin();
+if(isAdmin){
+setActivePage("dashboard");
+await loadDashboardStats();
+}
+}
 
-  if(error){
-    $("loginMessage").textContent = error.message;
-  }else{
-    const isAdmin = await verifyAdmin();
-    if(isAdmin){
-      setActivePage("dashboard");
-      await loadDashboardStats();
-    }
-  }
-
-  $("loginButton").disabled = false;
-  $("loginButton").textContent = "LOGIN TO DASHBOARD";
+$("loginButton").disabled=false;
+$("loginButton").textContent="LOGIN TO DASHBOARD";
 });
 
 /* LOGOUT */
 
 $("logoutButton").addEventListener("click",async function(){
-  await supabaseClient.auth.signOut();
-  showLogin();
-  $("password").value = "";
-  $("loginMessage").textContent = "";
+await supabaseClient.auth.signOut();
+showLogin();
+$("password").value="";
+$("loginMessage").textContent="";
 });
 
 /* SESSION CHECK */
 
 async function checkSession(){
-  const {data,error} = await supabaseClient.auth.getSession();
-
-  if(error || !data.session){
-    showLogin();
-    return;
-  }
-
-  const isAdmin = await verifyAdmin();
-
-  if(isAdmin){
-    setActivePage("dashboard");
-    await loadDashboardStats();
-  }
+const {data,error}=await supabaseClient.auth.getSession();
+if(error||!data.session){
+showLogin();
+return;
+}
+const isAdmin=await verifyAdmin();
+if(isAdmin){
+setActivePage("dashboard");
+await loadDashboardStats();
+}
 }
 
 checkSession();
