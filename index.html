@@ -69,6 +69,18 @@ tbody tr:hover{background:#202020}
 .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
 .notice{background:#0b0b0b;border:1px solid #333;border-radius:7px;padding:13px;color:#aaa;font-size:13px;line-height:1.6;margin:12px 0}
 footer{color:#555;text-align:center;padding:25px;font-size:12px}
+
+/* USERS PAGINATION */
+.users-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.users-toolbar .search-box{margin-bottom:12px}
+.export-button{background:#eee;color:#080808;border:0;border-radius:6px;padding:12px 16px;font-weight:bold;cursor:pointer;margin:5px 0 18px}
+.export-button:disabled{opacity:.5;cursor:not-allowed}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px}
+.pagination-left,.pagination-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pagination button{background:#222;color:#eee;border:1px solid #444;border-radius:6px;padding:9px 14px;cursor:pointer}
+.pagination button:disabled{opacity:.35;cursor:not-allowed}
+.pagination select{background:#080808;color:#fff;border:1px solid #444;border-radius:6px;padding:9px}
+.pagination-info{color:#aaa;font-size:13px}
 @media(max-width:650px){
 .sidebar{width:65px;padding:20px 5px}
 .sidebar h4{display:none}
@@ -81,6 +93,7 @@ header{padding:0 15px}
 .header-right{gap:8px}
 .logo{font-size:18px;letter-spacing:3px}
 .section{padding:16px}
+.pagination{align-items:flex-start}
 }
 </style>
 </head>
@@ -143,6 +156,11 @@ let allTasks=[];
 let allUserTasks=[];
 let selectedUserId=null;
 let currentRewardSettings=null;
+
+/* USERS PAGINATION STATE */
+let usersPage=1;
+let usersPageSize=10;
+let usersSearchQuery="";
 
 function formatNumber(value){
 return Number(value||0).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -250,45 +268,210 @@ return;
 }
 
 allUsers=data||[];
-renderUsers(allUsers);
+usersPage=1;
+usersSearchQuery="";
+usersPageSize=10;
+renderUsers();
 }
 
-function renderUsers(users){
+function getFilteredUsers(){
+const query=usersSearchQuery.trim().toLowerCase();
+
+if(!query)return allUsers;
+
+return allUsers.filter(user=>
+String(user.telegram_user_id??"").toLowerCase().includes(query)||
+String(user.username||"").toLowerCase().includes(query)||
+String(user.first_name||"").toLowerCase().includes(query)
+);
+}
+
+function renderUsers(){
 mainContent.innerHTML=`
-<div class="heading"><h1>User Management</h1><p>Registered VELMORA accounts.</p></div>
-<div class="section"><h2>All Users (${users.length})</h2>
+<div class="heading">
+<h1>User Management</h1>
+<p>Registered VELMORA accounts.</p>
+</div>
+
+<div class="section">
+<h2>All Users (<span id="usersTotalCount">0</span>)</h2>
+
+<div class="users-toolbar">
 <input class="search-box" id="userSearch" placeholder="Search username or Telegram ID...">
-<div class="table-wrap"><table><thead><tr>
-<th>TELEGRAM ID</th><th>USERNAME</th><th>NAME</th><th>BALANCE</th><th>JOINED</th><th>ACTION</th>
-</tr></thead><tbody id="usersTableBody"></tbody></table></div>
-<p class="muted" style="margin-top:15px">Showing up to 500 users.</p></div>`;
+<button class="export-button" id="exportUsers">EXPORT CSV</button>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>TELEGRAM ID</th>
+<th>USERNAME</th>
+<th>NAME</th>
+<th>BALANCE</th>
+<th>JOINED</th>
+<th>ACTION</th>
+</tr>
+</thead>
+<tbody id="usersTableBody"></tbody>
+</table>
+</div>
+
+<div class="pagination">
+<div class="pagination-left">
+<span class="pagination-info" id="usersPageInfo"></span>
+</div>
+
+<div class="pagination-right">
+<label class="pagination-info" for="usersPageSize">Rows:</label>
+<select id="usersPageSize">
+<option value="10">10</option>
+<option value="25">25</option>
+<option value="50">50</option>
+</select>
+<button id="usersPrevPage">Previous</button>
+<button id="usersNextPage">Next</button>
+</div>
+</div>
+
+<p class="muted" style="margin-top:15px">
+Maximum 500 users are currently loaded from the database.
+</p>
+</div>`;
+
+$("userSearch").value=usersSearchQuery;
+$("usersPageSize").value=String(usersPageSize);
+
+$("userSearch").addEventListener("input",function(){
+usersSearchQuery=this.value;
+usersPage=1;
+renderUsersTable();
+});
+
+$("usersPageSize").addEventListener("change",function(){
+usersPageSize=Number(this.value);
+usersPage=1;
+renderUsersTable();
+});
+
+$("usersPrevPage").addEventListener("click",function(){
+if(usersPage>1){
+usersPage--;
+renderUsersTable();
+}
+});
+
+$("usersNextPage").addEventListener("click",function(){
+const totalPages=Math.max(1,Math.ceil(getFilteredUsers().length/usersPageSize));
+if(usersPage<totalPages){
+usersPage++;
+renderUsersTable();
+}
+});
+
+$("exportUsers").addEventListener("click",exportUsersCSV);
+
+renderUsersTable();
+}
+
+function renderUsersTable(){
+const filtered=getFilteredUsers();
+const total=filtered.length;
+const totalPages=Math.max(1,Math.ceil(total/usersPageSize));
+
+if(usersPage>totalPages)usersPage=totalPages;
+if(usersPage<1)usersPage=1;
+
+const start=(usersPage-1)*usersPageSize;
+const end=Math.min(start+usersPageSize,total);
+const pageUsers=filtered.slice(start,end);
+
+$("usersTotalCount").textContent=total.toLocaleString("en-US");
 
 const tbody=$("usersTableBody");
-tbody.innerHTML=users.length?users.map(user=>`
-<tr><td>${safe(user.telegram_user_id)}</td>
+
+tbody.innerHTML=pageUsers.length?pageUsers.map(user=>`
+<tr>
+<td>${safe(user.telegram_user_id)}</td>
 <td>${safe(user.username?"@"+user.username:"—")}</td>
 <td>${safe(user.first_name||"—")}</td>
 <td>${formatNumber(user.balance)} V</td>
 <td>${safe(user.created_at?new Date(user.created_at).toLocaleDateString():"—")}</td>
-<td><button class="view-button" data-user-id="${safe(user.telegram_user_id)}">VIEW</button></td></tr>
+<td><button class="view-button" data-user-id="${safe(user.telegram_user_id)}">VIEW</button></td>
+</tr>
 `).join(""):`<tr><td colspan="6" class="empty">No users found.</td></tr>`;
 
-$("userSearch").addEventListener("input",function(){
-const query=this.value.trim().toLowerCase();
-const filtered=allUsers.filter(user=>
-String(user.telegram_user_id).includes(query)||
-String(user.username||"").toLowerCase().includes(query)||
-String(user.first_name||"").toLowerCase().includes(query));
-renderUsers(filtered);
-$("userSearch").value=query;
-$("userSearch").focus();
-$("userSearch").setSelectionRange(query.length,query.length);
-});
+$("usersPageInfo").textContent=total===0
+?"Showing 0 users"
+:`Showing ${start+1}–${end} of ${total}`;
+
+$("usersPrevPage").disabled=usersPage<=1;
+$("usersNextPage").disabled=usersPage>=totalPages;
 
 tbody.querySelectorAll(".view-button").forEach(button=>{
 button.addEventListener("click",()=>showUserDetails(button.dataset.userId));
 });
 }
+
+function exportUsersCSV(){
+const users=getFilteredUsers();
+
+if(!users.length){
+alert("No users available to export.");
+return;
+}
+
+const headers=[
+"Telegram ID",
+"Username",
+"First Name",
+"Balance",
+"Joined",
+"Referral Code"
+];
+
+function csvCell(value){
+let text=String(value??"");
+
+if(/^[=+\-@\t\r]/.test(text)){
+text="'"+text;
+}
+
+return '"'+text.replace(/"/g,'""')+'"';
+}
+
+const rows=users.map(user=>[
+user.telegram_user_id,
+user.username,
+user.first_name,
+user.balance,
+user.created_at,
+user.referral_code
+]);
+
+const csv=[
+headers.map(csvCell).join(","),
+...rows.map(row=>row.map(csvCell).join(","))
+].join("\r\n");
+
+const blob=new Blob(["\uFEFF"+csv],{
+type:"text/csv;charset=utf-8;"
+});
+
+const url=URL.createObjectURL(blob);
+const link=document.createElement("a");
+
+link.href=url;
+link.download="velmora-users-"+new Date().toISOString().slice(0,10)+".csv";
+
+document.body.appendChild(link);
+link.click();
+link.remove();
+
+URL.revokeObjectURL(url);
+}
+
+/* USER DETAILS */
 
 async function showUserDetails(userId){
 selectedUserId=String(userId);
