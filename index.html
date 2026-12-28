@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -112,7 +111,7 @@ header{padding:0 15px}
   <a data-page="users">♙ Users</a>
   <a data-page="coming">◈ Balance</a>
   <a data-page="coming">▤ Tasks</a>
-  <a data-page="coming">♧ Referrals</a>
+  <a data-page="referrals">♧ Referrals</a>
   <a data-page="coming">◷ Rewards</a>
   <h4>SETTINGS</h4>
   <a data-page="coming">⚙ Settings</a>
@@ -137,6 +136,7 @@ const $ = id => document.getElementById(id);
 const mainContent = $("mainContent");
 
 let allUsers = [];
+let allReferrals = [];
 let selectedUserId = null;
 
 function formatNumber(value){
@@ -454,6 +454,124 @@ async function showUserDetails(userId){
   }
 }
 
+
+async function loadReferrals(){
+  setActivePage("referrals");
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Referrals Management</h1>
+      <p>Monitor referral relationships and qualification status.</p>
+    </div>
+    <p class="muted">Loading referral records...</p>
+  `;
+
+  const {data,error} = await supabaseClient
+    .from("referrals")
+    .select("id,referrer_telegram_user_id,referred_telegram_user_id,referral_code,status,created_at,qualified_at")
+    .order("created_at",{ascending:false})
+    .limit(1000);
+
+  if(error){
+    mainContent.innerHTML = `
+      <div class="heading"><h1>Referrals Management</h1></div>
+      <div class="section">
+        <p class="error-text">Could not load referrals: ${safe(error.message)}</p>
+      </div>
+    `;
+    return;
+  }
+
+  allReferrals = data || [];
+  renderReferrals(allReferrals);
+}
+
+function renderReferrals(referrals){
+  const total = referrals.length;
+  const qualified = referrals.filter(ref => !!ref.qualified_at).length;
+  const pending = total - qualified;
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Referrals Management</h1>
+      <p>Monitor referral relationships and qualification status.</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <small>TOTAL REFERRALS</small>
+        <h2>${formatNumber(total)}</h2>
+        <p>Records currently loaded</p>
+      </div>
+      <div class="card">
+        <small>QUALIFIED REFERRALS</small>
+        <h2>${formatNumber(qualified)}</h2>
+        <p>Records with qualification date</p>
+      </div>
+      <div class="card">
+        <small>NOT YET QUALIFIED</small>
+        <h2>${formatNumber(pending)}</h2>
+        <p>Records without qualification date</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>All Referral Records</h2>
+      <input class="search-box" id="referralSearch"
+        placeholder="Search Telegram ID, referral code or status...">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>REFERRER ID</th>
+              <th>REFERRED USER ID</th>
+              <th>REFERRAL CODE</th>
+              <th>STATUS</th>
+              <th>CREATED</th>
+              <th>QUALIFIED</th>
+            </tr>
+          </thead>
+          <tbody id="referralsTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:15px">
+        Showing up to 1,000 latest referral records. Qualified count is based on a non-empty qualified_at date.
+      </p>
+    </div>
+  `;
+
+  const tbody = $("referralsTableBody");
+
+  if(!referrals.length){
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">No referral records found.</td></tr>`;
+  }else{
+    tbody.innerHTML = referrals.map(ref => `
+      <tr>
+        <td>${safe(ref.referrer_telegram_user_id)}</td>
+        <td>${safe(ref.referred_telegram_user_id)}</td>
+        <td>${safe(ref.referral_code || "—")}</td>
+        <td>${safe(ref.status || "—")}</td>
+        <td>${safe(ref.created_at ? new Date(ref.created_at).toLocaleString() : "—")}</td>
+        <td>${safe(ref.qualified_at ? new Date(ref.qualified_at).toLocaleString() : "Not qualified")}</td>
+      </tr>
+    `).join("");
+  }
+
+  $("referralSearch").addEventListener("input",function(){
+    const query = this.value.trim().toLowerCase();
+    const filtered = allReferrals.filter(ref =>
+      String(ref.referrer_telegram_user_id ?? "").toLowerCase().includes(query) ||
+      String(ref.referred_telegram_user_id ?? "").toLowerCase().includes(query) ||
+      String(ref.referral_code || "").toLowerCase().includes(query) ||
+      String(ref.status || "").toLowerCase().includes(query)
+    );
+    renderReferrals(filtered);
+    $("referralSearch").value = query;
+    $("referralSearch").focus();
+    $("referralSearch").setSelectionRange(query.length,query.length);
+  });
+}
+
 function showComingSoon(){
   mainContent.innerHTML = `
     <div class="heading"><h1>Coming Soon</h1>
@@ -471,6 +589,8 @@ document.querySelectorAll(".sidebar a").forEach(link => {
       loadDashboardStats();
     }else if(page === "users"){
       loadUsers();
+    }else if(page === "referrals"){
+      loadReferrals();
     }else{
       setActivePage(page);
       showComingSoon();
