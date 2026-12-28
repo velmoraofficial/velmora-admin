@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VELMORA | Admin Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh}
@@ -83,6 +84,7 @@ header{padding:0 15px}
 }
 </style>
 </head>
+
 <body>
 
 <div class="login-screen" id="loginScreen">
@@ -119,7 +121,7 @@ header{padding:0 15px}
 <a data-page="referrals">♧ Referrals</a>
 <a data-page="rewards">◷ Rewards</a>
 <h4>SETTINGS</h4>
-<a data-page="coming">⚙ Settings</a>
+<a data-page="settings">⚙ Settings</a>
 </aside>
 <main id="mainContent"></main>
 </div>
@@ -140,7 +142,7 @@ let allRewards=[];
 let allTasks=[];
 let allUserTasks=[];
 let selectedUserId=null;
-let balanceSearchQuery="";
+let currentRewardSettings=null;
 
 function formatNumber(value){
 return Number(value||0).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -197,6 +199,8 @@ link.classList.toggle("active",link.dataset.page===page);
 /* DASHBOARD */
 
 async function loadDashboardStats(){
+setActivePage("dashboard");
+
 mainContent.innerHTML=`
 <div class="heading"><h1>Dashboard Overview</h1>
 <p>Welcome back to VELMORA administration.</p></div>
@@ -790,11 +794,212 @@ return `<tr><td>${safe(record.id)}</td><td>${safe(record.telegram_user_id)}</td>
 }).join(""):`<tr><td colspan="7" class="empty">No user task records found.</td></tr>`;
 }
 
-/* COMING SOON */
+/* SETTINGS MANAGEMENT */
 
-function showComingSoon(){
-mainContent.innerHTML=`<div class="heading"><h1>Coming Soon</h1>
-<p>This section will be available in a future update.</p></div>`;
+async function loadSettings(){
+setActivePage("settings");
+
+mainContent.innerHTML=`
+<div class="heading">
+<h1>Settings Management</h1>
+<p>Manage VELMORA reward configuration and timezone.</p>
+</div>
+<p class="muted">Loading current settings...</p>`;
+
+const {data,error}=await supabaseClient
+.from("reward_settings")
+.select("settings_id,daily_checkin_reward,weekly_base_reward,weekly_increment,weekly_max_reward,timezone,updated_at")
+.eq("settings_id",1)
+.single();
+
+if(error){
+mainContent.innerHTML=`
+<div class="heading"><h1>Settings Management</h1></div>
+<div class="section">
+<p class="error-text">Could not load settings: ${safe(error.message)}</p>
+<button class="refresh" id="retrySettings">RETRY</button>
+</div>`;
+
+$("retrySettings").addEventListener("click",loadSettings);
+return;
+}
+
+currentRewardSettings=data;
+renderSettings(data);
+}
+
+function renderSettings(settings){
+mainContent.innerHTML=`
+<div class="heading">
+<h1>Settings Management</h1>
+<p>Control daily and weekly reward configuration.</p>
+</div>
+
+<div class="cards">
+<div class="card">
+<small>DAILY CHECK-IN REWARD</small>
+<h2>${formatNumber(settings.daily_checkin_reward)} V</h2>
+<p>Current daily reward</p>
+</div>
+
+<div class="card">
+<small>WEEKLY BASE REWARD</small>
+<h2>${formatNumber(settings.weekly_base_reward)} V</h2>
+<p>Current weekly base</p>
+</div>
+
+<div class="card">
+<small>WEEKLY MAX REWARD</small>
+<h2>${formatNumber(settings.weekly_max_reward)} V</h2>
+<p>Maximum weekly reward</p>
+</div>
+</div>
+
+<div class="section">
+<h2>Reward Configuration</h2>
+
+<div class="notice">
+Changes made here update the reward_settings database through a secure admin-only function.
+</div>
+
+<form id="settingsForm">
+
+<label class="field-label" for="dailyReward">
+DAILY CHECK-IN REWARD (V)
+</label>
+<input class="field" id="dailyReward" type="number"
+min="0" step="0.0001" required
+value="${safe(settings.daily_checkin_reward)}">
+
+<label class="field-label" for="weeklyBase">
+WEEKLY BASE REWARD (V)
+</label>
+<input class="field" id="weeklyBase" type="number"
+min="0" step="0.0001" required
+value="${safe(settings.weekly_base_reward)}">
+
+<label class="field-label" for="weeklyIncrement">
+WEEKLY INCREMENT (V)
+</label>
+<input class="field" id="weeklyIncrement" type="number"
+min="0" step="0.0001" required
+value="${safe(settings.weekly_increment)}">
+
+<label class="field-label" for="weeklyMax">
+WEEKLY MAXIMUM REWARD (V)
+</label>
+<input class="field" id="weeklyMax" type="number"
+min="0" step="0.0001" required
+value="${safe(settings.weekly_max_reward)}">
+
+<label class="field-label" for="settingsTimezone">
+TIMEZONE
+</label>
+<input class="field" id="settingsTimezone" type="text"
+maxlength="100" required
+value="${safe(settings.timezone)}"
+placeholder="Asia/Karachi">
+
+<p class="muted">Example: Asia/Karachi</p>
+
+<button class="action-button" id="saveSettings" type="submit">
+SAVE SETTINGS
+</button>
+
+<p id="settingsMessage" class="muted" style="margin-top:15px"></p>
+</form>
+</div>
+
+<div class="section">
+<h2>Configuration Information</h2>
+<div class="detail-grid">
+<div class="detail-item">
+<small>SETTINGS ID</small>
+<strong>${safe(settings.settings_id)}</strong>
+</div>
+<div class="detail-item">
+<small>LAST UPDATED</small>
+<strong>${safe(formatDate(settings.updated_at))}</strong>
+</div>
+<div class="detail-item">
+<small>TIMEZONE</small>
+<strong>${safe(settings.timezone)}</strong>
+</div>
+</div>
+</div>
+`;
+
+$("settingsForm").addEventListener("submit",saveSettings);
+}
+
+async function saveSettings(event){
+event.preventDefault();
+
+const daily=Number($("dailyReward").value);
+const weeklyBase=Number($("weeklyBase").value);
+const weeklyIncrement=Number($("weeklyIncrement").value);
+const weeklyMax=Number($("weeklyMax").value);
+const timezone=$("settingsTimezone").value.trim();
+
+const message=$("settingsMessage");
+const button=$("saveSettings");
+
+if(![daily,weeklyBase,weeklyIncrement,weeklyMax].every(
+value=>Number.isFinite(value)&&value>=0
+)){
+message.innerHTML=`<span class="error-text">Please enter valid non-negative reward values.</span>`;
+return;
+}
+
+if(weeklyMax<weeklyBase){
+message.innerHTML=`<span class="error-text">Weekly maximum cannot be less than weekly base reward.</span>`;
+return;
+}
+
+if(!timezone){
+message.innerHTML=`<span class="error-text">Please enter a timezone.</span>`;
+return;
+}
+
+const confirmed=confirm(
+"Are you sure you want to save these reward settings?"
+);
+
+if(!confirmed)return;
+
+button.disabled=true;
+button.textContent="SAVING...";
+message.textContent="Updating database settings...";
+
+const {data,error}=await supabaseClient.rpc(
+"admin_update_reward_settings",
+{
+p_settings_id:1,
+p_daily_checkin_reward:daily,
+p_weekly_base_reward:weeklyBase,
+p_weekly_increment:weeklyIncrement,
+p_weekly_max_reward:weeklyMax,
+p_timezone:timezone
+}
+);
+
+if(error){
+message.innerHTML=`<span class="error-text">Update failed: ${safe(error.message)}</span>`;
+button.disabled=false;
+button.textContent="SAVE SETTINGS";
+return;
+}
+
+if(!data||data.success!==true){
+message.innerHTML=`<span class="error-text">Server did not confirm the update.</span>`;
+button.disabled=false;
+button.textContent="SAVE SETTINGS";
+return;
+}
+
+message.innerHTML=`<span class="success-text">Settings updated successfully!</span>`;
+
+await loadSettings();
 }
 
 /* NAVIGATION */
@@ -805,7 +1010,6 @@ event.preventDefault();
 const page=link.dataset.page;
 
 if(page==="dashboard"){
-setActivePage("dashboard");
 loadDashboardStats();
 }else if(page==="users"){
 loadUsers();
@@ -817,9 +1021,8 @@ loadReferrals();
 loadRewards();
 }else if(page==="tasks"){
 loadTasks();
-}else{
-setActivePage(page);
-showComingSoon();
+}else if(page==="settings"){
+loadSettings();
 }
 });
 });
@@ -842,7 +1045,6 @@ $("loginMessage").textContent=error.message;
 }else{
 const isAdmin=await verifyAdmin();
 if(isAdmin){
-setActivePage("dashboard");
 await loadDashboardStats();
 }
 }
@@ -864,13 +1066,15 @@ $("loginMessage").textContent="";
 
 async function checkSession(){
 const {data,error}=await supabaseClient.auth.getSession();
+
 if(error||!data.session){
 showLogin();
 return;
 }
+
 const isAdmin=await verifyAdmin();
+
 if(isAdmin){
-setActivePage("dashboard");
 await loadDashboardStats();
 }
 }
