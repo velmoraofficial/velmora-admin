@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -112,7 +113,7 @@ header{padding:0 15px}
   <a data-page="coming">◈ Balance</a>
   <a data-page="coming">▤ Tasks</a>
   <a data-page="referrals">♧ Referrals</a>
-  <a data-page="coming">◷ Rewards</a>
+  <a data-page="rewards">◷ Rewards</a>
   <h4>SETTINGS</h4>
   <a data-page="coming">⚙ Settings</a>
 </aside>
@@ -137,6 +138,7 @@ const mainContent = $("mainContent");
 
 let allUsers = [];
 let allReferrals = [];
+let allRewards = [];
 let selectedUserId = null;
 
 function formatNumber(value){
@@ -454,7 +456,6 @@ async function showUserDetails(userId){
   }
 }
 
-
 async function loadReferrals(){
   setActivePage("referrals");
 
@@ -572,6 +573,125 @@ function renderReferrals(referrals){
   });
 }
 
+/* REWARDS MANAGEMENT */
+
+async function loadRewards(){
+  setActivePage("rewards");
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Rewards Management</h1>
+      <p>Review rewards credited to VELMORA users.</p>
+    </div>
+    <p class="muted">Loading reward records...</p>
+  `;
+
+  const {data,error} = await supabaseClient
+    .from("reward_ledger")
+    .select("id,telegram_user_id,reward_type,amount,reference_key,description,created_at")
+    .order("created_at",{ascending:false})
+    .limit(1000);
+
+  if(error){
+    mainContent.innerHTML = `
+      <div class="heading"><h1>Rewards Management</h1></div>
+      <div class="section">
+        <p class="error-text">Could not load rewards: ${safe(error.message)}</p>
+      </div>
+    `;
+    return;
+  }
+
+  allRewards = data || [];
+  renderRewards(allRewards);
+}
+
+function renderRewards(rewards){
+  const totalRecords = rewards.length;
+  const totalAmount = rewards.reduce((sum,reward) => sum + Number(reward.amount || 0),0);
+  const uniqueUsers = new Set(rewards.map(reward => String(reward.telegram_user_id))).size;
+
+  mainContent.innerHTML = `
+    <div class="heading">
+      <h1>Rewards Management</h1>
+      <p>Review rewards credited to VELMORA users.</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <small>REWARD RECORDS</small>
+        <h2>${formatNumber(totalRecords)}</h2>
+        <p>Records currently loaded</p>
+      </div>
+      <div class="card">
+        <small>TOTAL REWARDS</small>
+        <h2>${formatNumber(totalAmount)} V</h2>
+        <p>Sum of loaded reward records</p>
+      </div>
+      <div class="card">
+        <small>USERS REWARDED</small>
+        <h2>${formatNumber(uniqueUsers)}</h2>
+        <p>Unique Telegram accounts</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Reward History</h2>
+      <input class="search-box" id="rewardSearch"
+        placeholder="Search Telegram ID, reward type or description...">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TELEGRAM ID</th>
+              <th>REWARD TYPE</th>
+              <th>AMOUNT</th>
+              <th>DESCRIPTION</th>
+              <th>REFERENCE</th>
+              <th>DATE</th>
+            </tr>
+          </thead>
+          <tbody id="rewardsTableBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:15px">
+        Showing up to 1,000 latest reward records. Statistics are based on the records currently loaded.
+      </p>
+    </div>
+  `;
+
+  const tbody = $("rewardsTableBody");
+
+  if(!rewards.length){
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">No reward records found.</td></tr>`;
+  }else{
+    tbody.innerHTML = rewards.map(reward => `
+      <tr>
+        <td>${safe(reward.telegram_user_id)}</td>
+        <td>${safe(reward.reward_type || "—")}</td>
+        <td>${formatNumber(reward.amount)} V</td>
+        <td>${safe(reward.description || "—")}</td>
+        <td>${safe(reward.reference_key || "—")}</td>
+        <td>${safe(formatDate(reward.created_at))}</td>
+      </tr>
+    `).join("");
+  }
+
+  $("rewardSearch").addEventListener("input",function(){
+    const query = this.value.trim().toLowerCase();
+    const filtered = allRewards.filter(reward =>
+      String(reward.telegram_user_id ?? "").toLowerCase().includes(query) ||
+      String(reward.reward_type || "").toLowerCase().includes(query) ||
+      String(reward.description || "").toLowerCase().includes(query) ||
+      String(reward.reference_key || "").toLowerCase().includes(query)
+    );
+    renderRewards(filtered);
+    $("rewardSearch").value = query;
+    $("rewardSearch").focus();
+    $("rewardSearch").setSelectionRange(query.length,query.length);
+  });
+}
+
 function showComingSoon(){
   mainContent.innerHTML = `
     <div class="heading"><h1>Coming Soon</h1>
@@ -591,6 +711,8 @@ document.querySelectorAll(".sidebar a").forEach(link => {
       loadUsers();
     }else if(page === "referrals"){
       loadReferrals();
+    }else if(page === "rewards"){
+      loadRewards();
     }else{
       setActivePage(page);
       showComingSoon();
